@@ -129,43 +129,60 @@ function strokeRoundRect(c, x0, y0, w, h, r, halfWidth, rgb) {
 // --------------------------------------------------------------------- dibujo
 
 /**
- * Dibuja el simbolo: un portapapeles sin clip con un check grande dentro.
+ * Dibuja el simbolo: una bolsa de compra con asa y un check grande dentro.
  *
  * Decisiones, todas medidas mirando el icono a 48px y 36px (el tamano real en el
  * launcher) en vez de a 512:
- *  - SIN clip. El del dibujo anterior era lo primero que desaparecia a ese
- *    tamano y ademas metia un trazo mas que noidia a nada.
  *  - Trazo de 32/512 = 6,25% de ancho, que es lo que se mantiene legible a 36px.
- *  - Check grande y centrado: es lo que dice lo que hace la app, y es la unica
- *    forma de que un rectangulo con check no sea "un icono mas".
+ *  - Check grande y centrado: es lo que dice lo que hace la app, y evita que una
+ *    bolsa sin mas sea "un icono de tantos".
+ *  - Asa de medio circulo apoyada en el borde superior de la bolsa.
  *
  * OJO: estas coordenadas son las MISMAS que assets/icon.svg y que el
  * <symbol id="i-checklist"> de index.html, solo que en unidades 0..1 del lienzo
  * en vez de sobre 512. Están unificadas a propósito: cuando el generador usó un
- * portapapeles más ancho que el SVG (0,211-0,789 frente a 0,285-0,715), los dos
- * iconos se veían de distinto tamaño y nada lo detectaba, porque comparar
- * cadenas de texto no dice nada de geometría. tests/marca.spec.js mira los píxeles.
+ * dibujo más ancho que el SVG, los dos iconos se veían de distinto tamaño y nada
+ * lo detectaba, porque comparar cadenas de texto no dice nada de geometría.
+ * tests/marca.spec.js mira los píxeles.
  *
- *   rectángulo: 146,132 -> 366,388   (trazo 32, radio 34)
- *   check:      (206,264) (244,302) (318,212)
+ *   bolsa:  136,180 -> 376,396   (trazo 32, radio 32)
+ *   asa:    (192,216) (192,184) arco r64 hasta (320,184) (320,216)
+ *   check:  (208,300) (240,336) (304,272)
  */
 function drawIcon(c, scale) {
   const S = c.size;
   const U = (v) => (0.5 + (v - 0.5) * scale) * S;
   const L = (v) => v * scale * S;
 
-  const hw = L(32 / 512);                 // semiancho del trazo (stroke-width 32)
-  const x0 = U(146 / 512), y0 = U(132 / 512);
-  const w = L(220 / 512), h = L(256 / 512);
-  const r = L(34 / 512);
+  const hw = L(16 / 512);                 // semiancho de stroke-width 32
+  const x0 = U(136 / 512), y0 = U(180 / 512);
+  const w = L(240 / 512), h = L(216 / 512);
+  const r = L(32 / 512);
 
   strokeRoundRect(c, x0, y0, w, h, r, hw, WHITE);
 
+  // Asa: vertical izquierda, medio circulo por arriba y vertical derecha.
+  const asaCx = U(256 / 512), asaCy = U(184 / 512), asaR = L(64 / 512);
+  const asa = [
+    [U(192 / 512), U(216 / 512)],
+    [U(192 / 512), U(184 / 512)],
+  ];
+  const pasos = 36;
+  for (let i = 1; i <= pasos; i++) {
+    const t = Math.PI + (Math.PI * i) / pasos;
+    asa.push([
+      asaCx + asaR * Math.cos(t),
+      asaCy + asaR * Math.sin(t),
+    ]);
+  }
+  asa.push([U(320 / 512), U(216 / 512)]);
+  strokePolyline(c, asa, hw, WHITE);
+
   // Check: tres puntos; el redondeo de las uniones lo da el propio trazo.
   strokePolyline(c, [
-    [U(206 / 512), U(264 / 512)],
-    [U(244 / 512), U(302 / 512)],
-    [U(318 / 512), U(212 / 512)],
+    [U(208 / 512), U(300 / 512)],
+    [U(240 / 512), U(336 / 512)],
+    [U(304 / 512), U(272 / 512)],
   ], hw, WHITE);
 }
 

@@ -56,7 +56,7 @@ const cerca = (a, b, tol = 20) => Math.abs(a - b) <= tol;
 const es = (px, ref, tol = 20) => cerca(px[0], ref[0], tol) && cerca(px[1], ref[1], tol) && cerca(px[2], ref[2], tol);
 
 // ------------------------------------------------------- el PNG, píxel a píxel
-test('el PNG rasterizado dibuja el portapapeles con el check en su sitio', () => {
+test('el PNG rasterizado dibuja la bolsa con el check en su sitio', () => {
   const { ancho, px } = leerPng(join(raiz, 'assets', 'icon-512.png'));
   expect(ancho).toBe(512);
 
@@ -67,22 +67,26 @@ test('el PNG rasterizado dibuja el portapapeles con el check en su sitio', () =>
   const enFondo = (x, y, que) =>
     expect(es(px(centro(x), centro(y)), INDIGO, 30), `${que}: se esperaba indigo en (${x},${y}) y hay ${px(centro(x), centro(y))}`).toBe(true);
 
-  // El borde del portapapeles: semiancho 16 hacia dentro y hacia fuera del borde.
-  enBorde(146, 260, 'borde izquierdo');
-  enBorde(366, 260, 'borde derecho');
-  enBorde(256, 132, 'borde superior');
-  enBorde(256, 388, 'borde inferior');
+  // El borde de la bolsa: centro del trazo en los cuatro lados.
+  enBorde(136, 260, 'borde izquierdo');
+  enBorde(376, 260, 'borde derecho');
+  enBorde(256, 180, 'borde superior');
+  enBorde(256, 396, 'borde inferior');
+
+  // El asa: punto mas alto del arco y vertical izquierda.
+  enBorde(256, 120, 'asa, punto mas alto');
+  enBorde(192, 200, 'asa, vertical izquierda');
 
   // El check: sus dos segmentos.
-  enBorde(226, 284, 'check, segmento corto');
-  enBorde(282, 256, 'check, segmento largo');
+  enBorde(224, 318, 'check, segmento corto');
+  enBorde(272, 304, 'check, segmento largo');
 
-  // Hueco interior del portapapeles, por encima del check: se ve el fondo. Si el
+  // Hueco interior de la bolsa, por encima del check: se ve el fondo. Si el
   // "contorno" rellenara, strokeRoundRect estaría roto y esto sería blanco.
-  enFondo(256, 170, 'interior del portapapeles');
-  // Y fuera del portapapeles: tampoco hay trazo.
-  enFondo(256, 60, 'por encima del portapapeles');
-  enFondo(60, 256, 'a la izquierda del portapapeles');
+  enFondo(256, 240, 'interior de la bolsa');
+  // Y fuera de la bolsa: tampoco hay trazo.
+  enFondo(256, 50, 'por encima del asa');
+  enFondo(60, 256, 'a la izquierda de la bolsa');
 });
 
 test('el fondo del icono normal es el acento de la app y va redondeado', () => {
@@ -127,21 +131,26 @@ test('los tres ficheros de la marca llevan el mismo dibujo', () => {
   expect(svg, 'el SVG debe usar el acento de la app').toContain('#4f46e5');
   expect(fondo, 'el fondo del icono de Android debe ser el acento de la app').toContain('#4f46e5');
 
-  // Rectángulo del portapapeles, en coordenadas de 512 (SVG) y de 24 (sprite).
-  expect(svg, 'rectangulo en el SVG').toContain('<rect x="146" y="132" width="220" height="256" rx="34"/>');
+  // Bolsa, en coordenadas de 512 (SVG) y de 24 (sprite y Android).
+  expect(svg, 'bolsa en el SVG').toContain('<rect x="136" y="180" width="240" height="216" rx="32"/>');
   expect(svg, 'trazo en el SVG').toContain('stroke-width="32"');
-  expect(sprite, 'portapapeles en el symbol').toContain('<rect x="6.84" y="6.19" width="10.31" height="12" rx="1.59"/>');
-  expect(vectorial, 'portapapeles en el vectorial de Android').toContain('M6.84,6.19 h10.31 v12 h-10.31 z');
+  expect(sprite, 'bolsa en el symbol').toContain('<rect x="6.375" y="8.4375" width="11.25" height="10.125" rx="1.5"/>');
+  expect(vectorial, 'bolsa en el vectorial de Android').toContain('M7.875,8.4375 h8.25 a1.5,1.5 0 0 1 1.5,1.5');
 
-  // El check, en los tres. 512 -> 24 es dividir por 21,333.
-  expect(svg).toContain('M206 264 L244 302 L318 212');
-  expect(sprite).toContain('M9.66 12.38 11.44 14.16 14.91 9.94');
-  expect(vectorial).toContain('M9.66,12.38 L11.44,14.16 L14.91,9.94');
+  // El asa y el check, en los tres. 512 -> 24 es dividir por 21,333.
+  expect(svg, 'asa en el SVG').toContain('M192 216 V184 a64 64 0 0 1 128 0 V216');
+  expect(sprite, 'asa en el symbol').toContain('M9 10.125V8.625a3 3 0 0 1 6 0v1.5');
+  expect(vectorial, 'asa en el vectorial de Android').toContain('M9,10.125 V8.625 a3,3 0 0 1 6,0 V10.125');
+
+  expect(svg).toContain('M208 300 L240 336 L304 272');
+  expect(sprite).toContain('M9.75 14.0625 11.25 15.75 14.25 12.75');
+  expect(vectorial).toContain('M9.75,14.0625 L11.25,15.75 L14.25,12.75');
 
   // Y el generador tiene que usar las mismas, no las suyas.
   const gen = readFileSync(join(raiz, 'tools', 'make-icons.mjs'), 'utf8');
-  for (const c of ['146 / 512', '132 / 512', '220 / 512', '256 / 512', '34 / 512', '32 / 512',
-                   '206 / 512', '264 / 512', '244 / 512', '302 / 512', '318 / 512', '212 / 512']) {
+  for (const c of ['136 / 512', '180 / 512', '240 / 512', '216 / 512', '16 / 512', '32 / 512',
+                   '192 / 512', '184 / 512', '64 / 512', '320 / 512',
+                   '208 / 512', '300 / 512', '336 / 512', '304 / 512', '272 / 512']) {
     expect(gen, `el generador no usa la coordenada ${c}`).toContain(c);
   }
 });

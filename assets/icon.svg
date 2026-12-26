@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="CompraLIST">
   <rect width="512" height="512" rx="112" fill="#4f46e5"/>
-  <!-- Portapapeles sin clip con un check grande dentro. Mismas coordenadas que
-       drawIcon() en tools/make-icons.mjs: si tocas uno, toca los dos. El dibujo
-       anterior llevaba un clip arriba y un simbolo pequeno dentro, y ambos se
-       perdian a los 48px que es como se ve esto en el launcher. -->
+  <!-- Bolsa de compra con asa y check grande dentro. Mismas coordenadas que
+       drawIcon() en tools/make-icons.mjs y que el symbol id="i-checklist" de
+       index.html (en viewBox 24): si tocas uno, toca los demas. -->
   <g fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="146" y="132" width="220" height="256" rx="34"/>
-    <path d="M206 264 L244 302 L318 212"/>
+    <rect x="136" y="180" width="240" height="216" rx="32"/>
+    <path d="M192 216 V184 a64 64 0 0 1 128 0 V216"/>
+    <path d="M208 300 L240 336 L304 272"/>
   </g>
 </svg>
