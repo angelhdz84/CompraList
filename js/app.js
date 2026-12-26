@@ -197,17 +197,59 @@ const CATEGORY_ICONS = [
   'periodico', 'telefono'
 ];
 
-const CATEGORY_COLORS = [
-  '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#10b981',
-  '#14b8a6', '#06b6d4', '#3b82f6', '#6366f1', '#8b5cf6', '#ec4899'
+// Paleta propia de categorias. El hex se guarda en localStorage (compatibilidad)
+// y se pinta mediante var(--cat-*) para que claro y oscuro compartan contraste.
+const CATEGORY_PALETTE = [
+  { hex: '#0f766e', token: 'cat-teal' },
+  { hex: '#0e7490', token: 'cat-cyan' },
+  { hex: '#1d4ed8', token: 'cat-blue' },
+  { hex: '#4338ca', token: 'cat-indigo' },
+  { hex: '#6d28d9', token: 'cat-violet' },
+  { hex: '#a21caf', token: 'cat-fuchsia' },
+  { hex: '#be185d', token: 'cat-pink' },
+  { hex: '#15803d', token: 'cat-green' },
+  { hex: '#4d7c0f', token: 'cat-lime' },
+  { hex: '#92400e', token: 'cat-amber' },
+  { hex: '#475569', token: 'cat-slate' },
+  { hex: '#78350f', token: 'cat-brown' }
 ];
+const CATEGORY_COLORS = CATEGORY_PALETTE.map((p) => p.hex);
+
+const OLD_COLOR_MAP = {
+  '#ef4444': '#0f766e', '#f97316': '#78350f', '#f59e0b': '#92400e',
+  '#eab308': '#4d7c0f', '#84cc16': '#4d7c0f', '#10b981': '#0f766e',
+  '#14b8a6': '#0f766e', '#06b6d4': '#0e7490', '#3b82f6': '#1d4ed8',
+  '#6366f1': '#4338ca', '#8b5cf6': '#6d28d9', '#ec4899': '#be185d'
+};
 
 const DEFAULT_CATEGORIES = [
-  { id: 'alimentos', label: 'Alimentos', color: '#ef4444', icon: 'food' },
-  { id: 'bebidas', label: 'Bebidas', color: '#3b82f6', icon: 'drink' },
-  { id: 'limpieza', label: 'Limpieza', color: '#10b981', icon: 'clean' },
-  { id: 'otros', label: 'Otros', color: '#f59e0b', icon: 'box' }
+  { id: 'alimentos', label: 'Alimentos', color: '#0f766e', icon: 'food' },
+  { id: 'bebidas', label: 'Bebidas', color: '#1d4ed8', icon: 'drink' },
+  { id: 'limpieza', label: 'Limpieza', color: '#6d28d9', icon: 'clean' },
+  { id: 'otros', label: 'Otros', color: '#475569', icon: 'box' }
 ];
+
+/** Normaliza colores antiguos o escritos a mano hacia la paleta nueva. */
+function migrateCategoryColor(color, id) {
+  const c = String(color || '').toLowerCase();
+  if (id === 'alimentos' && c === '#ef4444') return '#0f766e';
+  if (id === 'bebidas' && c === '#3b82f6') return '#1d4ed8';
+  if (id === 'limpieza' && c === '#10b981') return '#6d28d9';
+  if (id === 'otros' && c === '#f59e0b') return '#475569';
+  return OLD_COLOR_MAP[c] || c;
+}
+
+/** Devuelve el color CSS del token si pertenece a la paleta; si no, el valor tal cual. */
+function categoryColorCss(color) {
+  const c = String(color || '').toLowerCase();
+  const found = CATEGORY_PALETTE.find((p) => p.hex === c);
+  return found ? 'var(--' + found.token + ')' : color;
+}
+
+/** Convierte el guardado de una categoria en CSS seguro para claro/oscuro. */
+function catStyleColor(cat) {
+  return categoryColorCss(cat && cat.color);
+}
 
 // Lookup vivo por id. Se reconstruye con syncCategories(); todas las llamadas
 // existentes (categories[id].color, categories[id].label...) siguen igual.
@@ -219,7 +261,8 @@ function normalizeCategoryDef(def) {
   const id = String(def.id == null ? '' : def.id).trim().slice(0, 24);
   const label = String(def.label == null ? id : def.label).trim().slice(0, 24);
   if (!id || !label) return null;
-  const color = /^#[0-9a-fA-F]{6}$/.test(String(def.color)) ? String(def.color).toLowerCase() : '#64748b';
+  const rawColor = /^#[0-9a-fA-F]{6}$/.test(String(def.color)) ? String(def.color).toLowerCase() : '#475569';
+  const color = migrateCategoryColor(rawColor, id);
   const iconName = CATEGORY_ICONS.includes(def.icon) ? def.icon : 'tag';
   return { id, label, color, icon: iconName };
 }
@@ -335,6 +378,7 @@ window.onload = () => {
   // Cargar preferencia de modo oscuro
   const darkPref = localStorage.getItem('compralist_dark') === 'true';
   document.body.classList.toggle('dark', darkPref);
+  updateDarkModeUi();
   syncToggleAria();
 
   // Inicializar tooltips
@@ -343,6 +387,12 @@ window.onload = () => {
       placement: 'top',
       animation: 'scale',
       duration: 200,
+      trigger: 'mouseenter',
+      touch: false,
+      maxWidth: 220,
+      boundary: 'viewport',
+      // Un popper oculto sigue montado y puede estirar el scrollWidth de la pagina.
+      onHidden(instance) { instance.unmount(); },
     });
   }
 
@@ -378,23 +428,13 @@ window.onload = () => {
     }, 500);
   }
 
-  document.getElementById('productName').addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      document.getElementById('productPrice').focus();
-    }
-  });
-  document.getElementById('productPrice').addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addProduct();
-    }
-  });
+  setupProductInput();
+  document.addEventListener('click', handleGlobalClick);
 
   registerServiceWorker();
 };
 
-/** Mantiene sincronizados los aria-pressed de los toggles de la cabecera. */
+/** Mantiene sincronizados los aria-pressed/** Mantiene sincronizados los aria-pressed de los toggles de la cabecera. */
 function syncToggleAria() {
   const darkBtn = document.getElementById('darkModeBtn');
   if (darkBtn) darkBtn.setAttribute('aria-pressed', String(document.body.classList.contains('dark')));
@@ -418,9 +458,17 @@ function toggleDarkMode() {
   document.body.classList.toggle('dark');
   const isDark = document.body.classList.contains('dark');
   localStorage.setItem('compralist_dark', String(isDark));
+  updateDarkModeUi();
+  syncToggleAria();
+}
+
+/** Actualiza el icono y la etiqueta del menu de tema. */
+function updateDarkModeUi() {
+  const isDark = document.body.classList.contains('dark');
   const use = document.querySelector('#darkModeBtn use');
   if (use) use.setAttribute('href', isDark ? '#i-sun' : '#i-moon');
-  syncToggleAria();
+  const label = document.getElementById('darkModeLabel');
+  if (label) label.textContent = isDark ? 'Tema claro' : 'Tema oscuro';
 }
 
 // ========== ONBOARDING ==========
@@ -510,6 +558,14 @@ function startTour() {
     showToast('El tutorial no está disponible', 'warning');
     return;
   }
+  const details = document.getElementById('addDetails');
+  const detailsBtn = document.getElementById('detailsToggle');
+  if (details && details.classList.contains('hidden')) {
+    details.classList.remove('hidden');
+    if (detailsBtn) detailsBtn.setAttribute('aria-expanded', 'true');
+  }
+  suggestionsExpanded = true;
+  syncSuggestionsVisibility();
   driver.setSteps([
     {
       element: '#productName',
@@ -582,7 +638,7 @@ let editingCategoryId = null;
 
 /** Rellena los <select> de categoría a partir de state.categories. */
 function renderCategorySelects() {
-  const selects = ['productCategory', 'editCategory', 'newSuggestionCategory', 'editSuggestionCategory'];
+  const selects = ['productCategory', 'editCategory', 'newSuggestionCategory', 'editSuggestionCategory', 'scanCategory'];
   selects.forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -635,7 +691,7 @@ function renderCategoriesManager() {
     const canUp = i > 0 && !isFallback;
     const canDown = i < lastIndex && !isFallback;
     return '<div class="cat-row" data-id="' + escapeHtml(c.id) + '">' +
-      '<span class="cat-row-icon" style="background:' + escapeHtml(c.color) + '">' + icon(c.icon) + '</span>' +
+      '<span class="cat-row-icon" style="color:' + catStyleColor(c) + '">' + icon(c.icon) + '</span>' +
       '<span class="cat-row-info">' +
         '<span class="cat-row-name">' + escapeHtml(c.label) + '</span>' +
         '<span class="cat-row-meta">' + n + ' producto' + (n === 1 ? '' : 's') +
@@ -701,7 +757,7 @@ function resetCategoryForm() {
 }
 
 let pendingIcon = 'cart';
-let pendingColor = '#ef4444';
+let pendingColor = '#0f766e';
 
 function renderIconPicker(selected) {
   pendingIcon = selected;
@@ -893,15 +949,31 @@ function saveSuggestions() {
   updateSuggestionsBadges();
 }
 
+let suggestionsExpanded = true;
+
+/** Colapsa sugerencias cuando hay productos, abiertas con la lista vacia. */
+function syncSuggestionsVisibility() {
+  const section = document.getElementById('suggestionsSection');
+  const toggle = document.getElementById('suggestionsToggle');
+  if (!section || !toggle) return;
+  section.classList.toggle('collapsed', !suggestionsExpanded);
+  toggle.setAttribute('aria-expanded', String(suggestionsExpanded));
+}
+
+function toggleSuggestions() {
+  suggestionsExpanded = !suggestionsExpanded;
+  syncSuggestionsVisibility();
+}
+
 function renderSuggestions() {
   const bar = document.getElementById('suggestionsBar');
   if (!bar) return;
   bar.innerHTML = '';
-  
+
   const currentNames = state.products.map(p => p.name.toLowerCase());
   const available = state.suggestions.filter(s => !currentNames.includes(s.name.toLowerCase()));
   const toShow = available.length > 0 ? available : state.suggestions;
-  
+
   toShow.slice(0, MAX_SUGGESTIONS).forEach((item) => {
     const cat = getCategory(item.category);
     const chip = document.createElement('button');
@@ -910,12 +982,12 @@ function renderSuggestions() {
     chip.dataset.index = String(state.suggestions.indexOf(item));
     chip.setAttribute('aria-label', `Agregar ${item.name} a la lista. Mantén pulsado para editar.`);
     chip.innerHTML = `
-      <span class="cat-chip" style="color:${cat.color}">${icon(cat.icon)}</span>
+      <span class="cat-chip" style="color:${catStyleColor(cat)}">${icon(cat.icon)}</span>
       <span>${escapeHtml(item.name)}</span>
       <span class="price-tag">$${item.price.toFixed(2)}</span>
       <div class="press-indicator" aria-hidden="true"></div>
     `;
-    
+
     chip.addEventListener('mousedown', handlePressStart);
     chip.addEventListener('touchstart', handlePressStart, {passive: true});
     chip.addEventListener('mouseup', handlePressEnd);
@@ -923,18 +995,20 @@ function renderSuggestions() {
     chip.addEventListener('mouseleave', handlePressCancel);
     chip.addEventListener('touchmove', handlePressCancel);
     chip.addEventListener('contextmenu', e => e.preventDefault());
-    
+
     chip.addEventListener('click', (e) => {
       if (!isLongPress) {
         document.getElementById('productName').value = item.name;
         document.getElementById('productPrice').value = item.price;
-        document.getElementById('productCategory').value = item.category;
+        document.getElementById('productCategory').value = normalizeCategory(item.category);
         addProduct();
       }
     });
-    
+
     bar.appendChild(chip);
   });
+
+  syncSuggestionsVisibility();
 }
 
 function handlePressStart(e) {
@@ -1059,7 +1133,7 @@ function renderSuggestionsTable() {
     row.className = 'suggestion-table-row';
     row.innerHTML = `
       <div class="suggestion-name">
-        <span class="cat-chip" style="color:${cat.color}">${icon(cat.icon)}</span> ${escapeHtml(item.name)}
+        <span class="cat-chip" style="color:${catStyleColor(cat)}">${icon(cat.icon)}</span> ${escapeHtml(item.name)}
       </div>
       <div class="suggestion-price">$${item.price.toFixed(2)}</div>
       <div class="suggestion-category">${cat.label}</div>
@@ -1195,8 +1269,8 @@ function renderQuarantine() {
     ${items.map(k => `
       <div class="quarantine-row">
         <code>${escapeHtml(k)}</code>
-        <button class="btn btn-secondary" onclick="downloadQuarantined('${k}')" title="Descargar copia">&#11015;</button>
-        <button class="btn btn-danger" onclick="discardQuarantined('${k}')" title="Descartar">&#128465;</button>
+        <button class="btn btn-secondary" onclick="downloadQuarantined('${k}')" title="Descargar copia" aria-label="Descargar copia">${icon('download')}</button>
+        <button class="btn btn-danger" onclick="discardQuarantined('${k}')" title="Descartar" aria-label="Descartar copia">${icon('trash')}</button>
       </div>
     `).join('')}
   `;
@@ -1262,6 +1336,7 @@ function loadData() {
     state.budgets = {};
   }
   
+  suggestionsExpanded = state.products.length === 0;
   syncConfigInputs();
   render();
   renderSuggestions();
@@ -1273,9 +1348,8 @@ function syncConfigInputs() {
   const budgetInput = document.getElementById('configBudget');
   if (dateInput) dateInput.value = state.date;
   if (budgetInput) budgetInput.value = state.budget || '';
-  Object.keys(categories).forEach(cat => {
-    const input = document.getElementById(`configBudget_${cat}`);
-    if (input) input.value = state.budgets[cat] || '';
+  document.querySelectorAll('#catBudgetFields input[data-cat]').forEach((input) => {
+    input.value = state.budgets[input.dataset.cat] || '';
   });
 }
 
@@ -1332,6 +1406,27 @@ function saveConfig() {
 }
 
 // ========== PRODUCTOS ==========
+/**
+ * Crea, guarda y pinta un producto nuevo. Devuelve el producto creado.
+ * No muestra toasts: cada flujo decide su mensaje y llama a checkBudgetAlerts().
+ */
+function createProduct(name, price, category) {
+  const product = {
+    id: nextId(),
+    name: String(name || '').trim().slice(0, 120),
+    price: parseMoney(price),
+    quantity: 1,
+    category: normalizeCategory(category),
+    bought: false
+  };
+  state.products.unshift(product);
+  addToSuggestions(product);
+  suggestionsExpanded = false;
+  saveData();
+  if (navigator.vibrate) navigator.vibrate(40);
+  return product;
+}
+
 function addProduct() {
   const nameInput = document.getElementById('productName');
   const priceInput = document.getElementById('productPrice');
@@ -1347,24 +1442,12 @@ function addProduct() {
     return;
   }
 
-  const product = {
-    id: nextId(),
-    name: name.slice(0, 120),
-    price: price,
-    quantity: 1,
-    category: category,
-    bought: false
-  };
+  createProduct(name, price, category);
 
-  state.products.unshift(product);
-  addToSuggestions(product);
-  saveData();
-  
   nameInput.value = '';
   priceInput.value = '';
+  closeAutocomplete();
   nameInput.focus();
-  
-  if (navigator.vibrate) navigator.vibrate(40);
 
   // Aviso si se escribio algo que no se pudo interpretar como precio.
   if (String(rawPrice).trim() !== '' && price === 0) {
@@ -1414,6 +1497,8 @@ function openEdit(id) {
   const product = state.products.find(p => p.id === id);
   if (!product) return;
   
+  closeRowMenus();
+  closeAppMenu();
   document.getElementById('editId').value = product.id;
   document.getElementById('editName').value = product.name;
   document.getElementById('editPrice').value = product.price;
@@ -1471,20 +1556,13 @@ function deleteProduct(id) {
 }
 
 function addProductToSuggestions(productId) {
+  closeRowMenus();
   const product = state.products.find(p => p.id === productId);
   if (!product) return;
-  
   const added = addToSuggestions(product);
   if (added) {
     showToast(icon('star') + ' Agregado a sugerencias', 'star');
     if (navigator.vibrate) navigator.vibrate([50, 30, 50]);
-    
-    const btn = document.querySelector(`[data-product-id="${productId}"].add-suggestion-float`);
-    if (btn) {
-      btn.classList.add('added');
-      btn.innerHTML = icon('check');
-      btn.title = 'Ya en sugerencias';
-    }
   } else {
     showToast('Este producto ya está en sugerencias', 'warning');
   }
@@ -1510,109 +1588,119 @@ function clearAll() {
 }
 
 // ========== RENDER ==========
+/** Fila de producto reutilizada por lista normal y modo compra agrupado. */
+function renderProductRow(product) {
+  const cat = getCategory(product.category);
+  const safeName = escapeHtml(product.name);
+  const price = parseMoney(product.price);
+  const qty = parseQty(product.quantity);
+  const total = price * qty;
+  const catColor = catStyleColor(cat);
+
+  return `
+    <div class="product-card ${product.bought ? 'bought' : ''}" data-id="${product.id}">
+      <div class="product-main">
+        <div class="checkbox-wrapper">
+          <input type="checkbox" ${product.bought ? 'checked' : ''}
+                 onchange="toggleBought(${product.id})"
+                 aria-label="Marcar ${safeName} como comprado">
+          <div class="checkbox-visual" aria-hidden="true"><svg class="icon icon-inline"><use href="#i-check"/></svg></div>
+        </div>
+
+        <div class="product-info">
+          <div class="product-name">${safeName}</div>
+          <div class="product-meta">
+            <div class="qty-controls" role="group" aria-label="Cantidad de ${safeName}">
+              <button class="qty-btn" type="button" onclick="changeQuantity(${product.id}, -1)"
+                      aria-label="Quitar una unidad de ${safeName}">&minus;</button>
+              <span class="qty-value">${qty}</span>
+              <button class="qty-btn" type="button" onclick="changeQuantity(${product.id}, 1)"
+                      aria-label="Añadir una unidad de ${safeName}">+</button>
+            </div>
+            <span class="unit-price">$${price.toFixed(2)} c/u</span>
+            <span class="category-badge cat-chip" style="color:${catColor}">
+              <span class="cat-dot" style="color:${catColor}" aria-hidden="true"></span>${escapeHtml(cat.label)}
+            </span>
+          </div>
+        </div>
+
+        <div class="total-price">$${total.toFixed(2)}</div>
+
+        <div class="row-menu-wrap">
+          <button class="row-menu-btn" type="button" onclick="toggleRowMenu(event, ${product.id})"
+                  aria-label="Más opciones de ${safeName}" aria-haspopup="true" aria-expanded="false">
+            <svg class="icon" aria-hidden="true"><use href="#i-dots"/></svg>
+          </button>
+          <div class="row-menu hidden" id="rowMenu_${product.id}" role="menu">
+            <button class="action-btn edit" type="button" role="menuitem" onclick="openEdit(${product.id})">
+              ${icon('pencil')}<span>Editar</span>
+            </button>
+            <button class="action-btn star" type="button" role="menuitem" onclick="addProductToSuggestions(${product.id})">
+              ${icon('star')}<span>Sugerencia</span>
+            </button>
+            <button class="action-btn delete" type="button" role="menuitem" onclick="deleteProduct(${product.id})">
+              ${icon('trash')}<span>Eliminar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
   const list = document.getElementById('productList');
   const empty = document.getElementById('emptyState');
-  
+
   if (state.products.length === 0) {
     list.innerHTML = '';
     empty.classList.remove('hidden');
     updateProgress();
     return;
   }
-  
+
   empty.classList.add('hidden');
-  list.innerHTML = '';
-  
-  const suggestionNames = state.suggestions.map(s => s.name.toLowerCase());
-  
-  state.products.forEach(product => {
-    // getCategory evita el TypeError que rompia todo el render si la categoría no existe.
-    const cat = getCategory(product.category);
-    const isInSuggestions = suggestionNames.includes(product.name.toLowerCase());
-    const safeName = escapeHtml(product.name);
-    const card = document.createElement('div');
-    card.className = `product-card ${product.bought ? 'bought' : ''}`;
-    
-    card.innerHTML = `
-      ${!isInSuggestions ? `
-        <button class="add-suggestion-float" 
-                data-product-id="${product.id}"
-                onclick="addProductToSuggestions(${product.id})" 
-                title="Agregar a sugerencias"
-                aria-label="Agregar ${safeName} a las sugerencias rápidas">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-          </svg>
-        </button>
-      ` : ''}
-      
-      <div class="product-main">
-        <div class="checkbox-wrapper">
-          <input type="checkbox" ${product.bought ? 'checked' : ''} 
-                 onchange="toggleBought(${product.id})"
-                 aria-label="Marcar ${safeName} como comprado">
-          <div class="checkbox-visual" aria-hidden="true"><svg class="icon icon-inline"><use href="#i-check"/></svg></div>
-        </div>
-        
-        <div class="product-info">
-          <div class="product-name">${safeName}</div>
-          <div class="product-meta">
-            <span class="category-badge cat-chip" style="color:${cat.color}">${icon(cat.icon)} ${cat.label}</span>
-            <span class="unit-price">$${product.price.toFixed(2)} c/u</span>
+
+  const pending = state.products.filter(p => !p.bought);
+  const bought = state.products.filter(p => p.bought);
+  let html = '';
+
+  if (state.supermarketMode) {
+    // Modo compra: solo pendientes, agrupados por categoria en el orden editable
+    // de state.categories para recorrer los pasillos siempre igual.
+    const grouped = {};
+    pending.forEach(p => {
+      const cid = normalizeCategory(p.category);
+      if (!grouped[cid]) grouped[cid] = [];
+      grouped[cid].push(p);
+    });
+    (state.categories || []).forEach((c) => {
+      const items = grouped[c.id];
+      if (!items || items.length === 0) return;
+      const cat = getCategory(c.id);
+      html += `
+        <div class="shop-group">
+          <div class="shop-group-title">
+            <span class="cat-dot" style="color:${catStyleColor(cat)}" aria-hidden="true"></span>
+            <span>${escapeHtml(cat.label)}</span>
+            <span>· ${items.length}</span>
           </div>
-          <div class="supermarket-details">
-            <span><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg> $${product.price.toFixed(2)}</span>
-            <span><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg> ${product.quantity} unidad${product.quantity > 1 ? 'es' : ''}</span>
-          </div>
+          ${items.map(renderProductRow).join('')}
         </div>
-        
-        <div class="card-actions">
-          <button class="action-btn edit" onclick="openEdit(${product.id})" title="Editar"
-                  aria-label="Editar ${safeName}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 14.66V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5.34" />
-              <polygon points="18 2 22 6 12 16 8 16 8 12 18 2" />
-            </svg>
-          </button>
-          <button class="action-btn delete" onclick="deleteProduct(${product.id})" title="Eliminar"
-                  aria-label="Eliminar ${safeName}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <polyline points="3 6 5 6 21 6" />
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0h10" />
-              <line x1="10" y1="11" x2="10" y2="17" />
-              <line x1="14" y1="11" x2="14" y2="17" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      
-      <div class="product-footer">
-        <div class="qty-section">
-          <span class="qty-label" id="qtyLabel_${product.id}">Cantidad</span>
-          <div class="qty-controls" role="group" aria-labelledby="qtyLabel_${product.id}">
-            <button class="qty-btn" onclick="changeQuantity(${product.id}, -1)"
-                    aria-label="Quitar una unidad de ${safeName}">&minus;</button>
-            <span class="qty-value">${product.quantity}</span>
-            <button class="qty-btn" onclick="changeQuantity(${product.id}, 1)"
-                    aria-label="Añadir una unidad de ${safeName}">+</button>
-          </div>
-          <div class="qty-display">
-            <span class="qty-big">${product.quantity}</span>
-            <span class="qty-label-sm">unidad${product.quantity > 1 ? 'es' : ''}</span>
-          </div>
-        </div>
-        
-        <div class="total-section">
-          <div class="total-label">Total</div>
-          <div class="total-price">$${(product.price * product.quantity).toFixed(2)}</div>
-        </div>
-      </div>
-    `;
-    
-    list.appendChild(card);
-  });
-  
+      `;
+    });
+    if (!html) {
+      html = '<div class="list-section-heading">Todo comprado</div>';
+    }
+  } else {
+    html += pending.map(renderProductRow).join('');
+    if (bought.length > 0) {
+      html += `<div class="list-section-heading">Comprados · ${bought.length}</div>`;
+      html += bought.map(renderProductRow).join('');
+    }
+  }
+
+  list.innerHTML = html;
   updateProgress();
 }
 
@@ -1636,11 +1724,12 @@ function updateProgress() {
   const total = state.products.reduce((sum, p) => sum + (p.price * p.quantity), 0);
   const bought = state.products.filter(p => p.bought).length;
   const totalItems = state.products.length;
+  const pending = totalItems - bought;
   const percent = totalItems > 0 ? (bought / totalItems) * 100 : 0;
-  
+
   document.getElementById('progressText').textContent = `${bought} de ${totalItems} productos`;
   document.getElementById('progressPercent').textContent = `${Math.round(percent)}%`;
-  
+
   const bar = document.getElementById('progressBar');
   bar.style.width = `${percent}%`;
   bar.className = 'progress-bar-fill';
@@ -1649,25 +1738,37 @@ function updateProgress() {
   bar.setAttribute('aria-valuemin', '0');
   bar.setAttribute('aria-valuemax', '100');
   bar.setAttribute('aria-label', 'Progreso de la compra');
-  
+
   document.getElementById('budgetDisplay').textContent = `$${state.budget.toFixed(2)}`;
   document.getElementById('spentDisplay').textContent = `$${total.toFixed(2)}`;
-  
+
   const remaining = state.budget - total;
   const remainingBox = document.getElementById('remainingBox');
   const remainingDisplay = document.getElementById('remainingDisplay');
-  
+
   remainingDisplay.textContent = `$${remaining.toFixed(2)}`;
   remainingBox.className = 'budget-item';
-  
+
+  const shoppingRemaining = document.getElementById('shoppingRemaining');
+  if (shoppingRemaining) {
+    shoppingRemaining.textContent = `$${remaining.toFixed(2)}`;
+    shoppingRemaining.className = 'shopping-remaining';
+  }
+  const shoppingCount = document.getElementById('shoppingCount');
+  if (shoppingCount) {
+    shoppingCount.textContent = `${pending} pendiente${pending === 1 ? '' : 's'}`;
+  }
+
   if (state.budget > 0) {
     const ratio = total / state.budget;
     if (ratio >= 1) {
       bar.classList.add('danger');
       remainingBox.classList.add('danger');
+      if (shoppingRemaining) shoppingRemaining.classList.add('danger');
     } else if (ratio >= 0.8) {
       bar.classList.add('warning');
       remainingBox.classList.add('warning');
+      if (shoppingRemaining) shoppingRemaining.classList.add('warning');
     }
   }
 
@@ -1734,17 +1835,56 @@ function checkBudgetAlerts() {
   });
 }
 
-// ========== MODO SUPERMERCADO ==========
+// ========== MODO COMPRA ==========
+let wakeLock = null;
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch (err) {
+    wakeLock = null;
+  }
+}
+
+function releaseWakeLock() {
+  try {
+    if (wakeLock && typeof wakeLock.release === 'function') {
+      wakeLock.release().catch(() => {});
+    }
+  } catch (err) { /* ignorar */ }
+  wakeLock = null;
+}
+
 function toggleSupermarketMode() {
   state.supermarketMode = !state.supermarketMode;
-  document.body.classList.toggle('supermarket-mode', state.supermarketMode);
-  document.getElementById('modeBtn').innerHTML = state.supermarketMode 
-    ? '<svg viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>'
-    : '<svg viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4M8 2h8"/></svg>';
-  document.getElementById('controlsPanel').classList.toggle('hidden', state.supermarketMode);
-  document.querySelector('.suggestions-section').classList.toggle('hidden', state.supermarketMode);
+  const on = state.supermarketMode;
+  document.body.classList.toggle('supermarket-mode', on);
+
+  const modeBtn = document.getElementById('modeBtn');
+  if (modeBtn) {
+    modeBtn.setAttribute('aria-pressed', String(on));
+    modeBtn.setAttribute('aria-label', on ? 'Salir del modo compra' : 'Modo compra');
+    const span = modeBtn.querySelector('span');
+    if (span) span.textContent = on ? 'Salir' : 'Modo compra';
+    const use = modeBtn.querySelector('use');
+    if (use) use.setAttribute('href', on ? '#i-close' : '#i-cart');
+  }
+
+  const controls = document.getElementById('controlsPanel');
+  if (controls) controls.classList.toggle('hidden', on);
+  const suggestions = document.getElementById('suggestionsSection');
+  if (suggestions) suggestions.classList.toggle('hidden', on);
+
+  closeRowMenus();
+  closeAppMenu();
   syncToggleAria();
-  showToast(state.supermarketMode ? 'Modo Supermercado activado' : 'Modo Edición activado');
+  if (on) requestWakeLock(); else releaseWakeLock();
+  render();
+  if (on) window.scrollTo({ top: 0, behavior: 'auto' });
+  showToast(on ? 'Modo compra activado' : 'Modo compra desactivado');
 }
 
 // ========== VISTAS ==========
@@ -1769,17 +1909,30 @@ function switchView(view) {
 }
 
 function renderStats() {
-  setModalTitle(icon('chart') + ' Estadísticas');
+  setModalTitle(icon('chart') + ' Gastado vs presupuesto');
   const total = state.products.reduce((sum, p) => sum + (p.price * p.quantity), 0);
   const bought = state.products.filter(p => p.bought).length;
   const pending = state.products.length - bought;
-  
+  const budget = state.budget;
+  const remaining = budget - total;
+
+  let note = 'Sin presupuesto definido';
+  if (budget > 0) {
+    note = remaining >= 0
+      ? `Te quedan $${remaining.toFixed(2)}`
+      : `Excedido por $${Math.abs(remaining).toFixed(2)}`;
+  }
+
   let html = `
-    <div class="stat-grid">
-      <div class="stat-card-simple">
-        <div class="stat-value">$${total.toFixed(2)}</div>
-        <div class="stat-label">Total Gastado</div>
+    <div class="stats-hero">
+      <div class="stats-hero-title">Gastado vs presupuesto</div>
+      <div class="stats-hero-amounts">
+        <span class="stats-hero-spent">$${total.toFixed(2)}</span>
+        <span class="stats-hero-of">de $${budget.toFixed(2)}</span>
       </div>
+      <div class="stats-hero-note">${note}</div>
+    </div>
+    <div class="stat-grid">
       <div class="stat-card-simple">
         <div class="stat-value">${state.products.length}</div>
         <div class="stat-label">Productos</div>
@@ -1794,7 +1947,7 @@ function renderStats() {
       </div>
     </div>
   `;
-  
+
   const catTotals = {};
   state.products.forEach(p => {
     // Normaliza la clave: antes una categoria desconocida rompia el render del donut.
@@ -1803,19 +1956,18 @@ function renderStats() {
     catTotals[cat].total += parseMoney(p.price) * parseQty(p.quantity);
     catTotals[cat].products.push(p);
   });
-  
-  if (total > 0 && Object.keys(catTotals).length > 0) {
+  const sortedCats = Object.entries(catTotals).sort((a, b) => b[1].total - a[1].total);
+
+  if (total > 0 && sortedCats.length > 0) {
     let gradient = [];
     let currentAngle = 0;
-    // El color vive en categories[cat].color; no duplicar la paleta aqui o el
-    // donut se queda desincronizado al cambiar el tema.
-    Object.entries(catTotals).forEach(([cat, data]) => {
+    sortedCats.forEach(([cat, data]) => {
       const percent = (data.total / total) * 100;
-      const color = getCategory(cat).color;
+      const color = catStyleColor(getCategory(cat));
       gradient.push(`${color} ${currentAngle}% ${currentAngle + percent}%`);
       currentAngle += percent;
     });
-    
+
     html += `
       <div class="chart-container">
         <div class="donut-chart" style="background: conic-gradient(${gradient.join(', ')});" role="img"
@@ -1828,34 +1980,36 @@ function renderStats() {
       </div>
       <div class="chart-legend">
     `;
-    
-    Object.entries(catTotals).sort((a, b) => b[1].total - a[1].total).forEach(([cat, data]) => {
+
+    sortedCats.forEach(([cat, data]) => {
       const info = getCategory(cat);
       const percent = ((data.total / total) * 100).toFixed(1);
+      const color = catStyleColor(info);
       html += `
         <div class="legend-item">
-          <div class="legend-color" style="background: ${info.color}"></div>
-          <span class="legend-text"><span class="cat-chip" style="color:${info.color}">${icon(info.icon)}</span> ${info.label}</span>
+          <span class="legend-color" style="background: ${color}"></span>
+          <span class="legend-text"><span class="cat-chip" style="color:${color}">${icon(info.icon)}</span> ${escapeHtml(info.label)}</span>
           <span class="legend-value">$${data.total.toFixed(2)} (${percent}%)</span>
         </div>
       `;
     });
-    
+
     html += '</div>';
   }
-  
-  html += '<div class="mt-5"><div class="section-heading">' + icon('layers') + ' Detalle por Categoría</div>';
-  
-  Object.entries(catTotals).sort((a, b) => b[1].total - a[1].total).forEach(([cat, data]) => {
+
+  html += '<div class="mt-5"><div class="section-heading">' + icon('layers') + ' Detalle por categoría</div>';
+
+  sortedCats.forEach(([cat, data]) => {
     const info = getCategory(cat);
-    const percent = total > 0 ? (data.total / total * 100).toFixed(1) : 0;
-    
+    const percent = total > 0 ? (data.total / total * 100).toFixed(1) : '0.0';
+    const color = catStyleColor(info);
+
     html += `
       <div class="category-detail">
         <div class="category-header">
           <div class="category-title">
-            <span class="cat-title-icon">${icon(info.icon)}</span>
-            <span>${info.label}</span>
+            <span class="cat-title-icon" style="color:${color}">${icon(info.icon)}</span>
+            <span>${escapeHtml(info.label)}</span>
           </div>
           <div class="category-total">
             <div class="category-amount">$${data.total.toFixed(2)}</div>
@@ -1865,29 +2019,29 @@ function renderStats() {
         ${renderCategoryBudgetBar(cat, data.total)}
         <div class="product-detail-list">
     `;
-    
+
     data.products.forEach(p => {
       const itemTotal = (parseMoney(p.price) * parseQty(p.quantity)).toFixed(2);
       html += `
         <div class="product-detail-item">
           <div class="product-detail-name ${p.bought ? 'product-detail-bought' : ''}">
-            ${p.bought ? icon('check', 'inline') + ' ' : icon('circle', 'icon-inline') + ' '}${escapeHtml(p.name)}
+            ${p.bought ? icon('check', 'icon-inline') + ' ' : icon('circle', 'icon-inline') + ' '}${escapeHtml(p.name)}
             <span class="product-detail-info">(${parseQty(p.quantity)} × $${parseMoney(p.price).toFixed(2)})</span>
           </div>
           <div class="product-detail-price">$${itemTotal}</div>
         </div>
       `;
     });
-    
+
     html += '</div></div>';
   });
-  
-  if (Object.keys(catTotals).length === 0) {
-    html += '<div style="color: var(--text-secondary); text-align: center; padding: 40px; font-weight: 600;">No hay datos para mostrar</div>';
+
+  if (sortedCats.length === 0) {
+    html += '<div class="empty history-empty"><div class="empty-text">No hay datos para mostrar</div></div>';
   }
-  
+
   html += '</div>';
-  
+
   document.getElementById('modalContent').innerHTML = html;
   document.getElementById('statsModal').classList.add('active');
 }
@@ -1912,9 +2066,16 @@ function renderCategoryBudgetBar(cat, spent) {
   `;
 }
 
+/** Nombre del mes y año para agrupar el historial. */
+function formatMonthLong(dateStr) {
+  if (!isValidDate(dateStr)) return dateStr;
+  const s = new Date(dateStr + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function renderHistory() {
   setModalTitle(icon('history') + ' Historial');
-  
+
   const today = getLocalDate();
   const keys = Object.keys(localStorage)
     .filter(k => k.startsWith('compralist_'))
@@ -1924,28 +2085,30 @@ function renderHistory() {
     })
     .sort()
     .reverse();
-  
+
   let html = '';
-  
+
   if (keys.length === 0) {
     html = `
       <div class="empty history-empty">
         <div class="empty-icon"><svg class="icon icon-xl" aria-hidden="true"><use href="#i-history"/></svg></div>
-        <div style="font-size: 1.2rem; font-weight: 700; margin-bottom: 8px;">No tienes listas guardadas aún</div>
-        <div style="color: var(--text-secondary);">Las listas que crees aparecerán aquí</div>
+        <div class="empty-title">No tienes listas guardadas aún</div>
+        <p class="empty-text">Las listas que crees aparecerán aquí</p>
       </div>
     `;
   } else {
     html = `
-      <div class="stat-grid" style="margin-bottom: 20px;">
-        <div class="stat-card-simple" style="grid-column: 1/-1;">
+      <div class="stat-grid" style="grid-template-columns: 1fr; margin-bottom: 16px;">
+        <div class="stat-card-simple">
           <div class="stat-value">${keys.length}</div>
           <div class="stat-label">Listas guardadas</div>
         </div>
       </div>
       <div>
     `;
-    
+
+    const months = new Map();
+
     keys.forEach(key => {
       const date = key.replace('compralist_', '');
       const rawData = localStorage.getItem(key);
@@ -1963,33 +2126,114 @@ function renderHistory() {
       const total = products.reduce((sum, p) => sum + (p.price * p.quantity), 0);
       const isToday = date === today;
       const longDate = formatDateLong(date);
-      
-      html += `
+
+      const item = `
         <div class="history-item">
           <div class="history-info" role="button" tabindex="0"
                onclick="loadHistory('${date}')"
                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadHistory('${date}')}"
                aria-label="Cargar la lista del ${longDate}">
             <div class="history-date">${isToday ? icon('pin', 'icon-inline') + ' ' : ''}${longDate}</div>
-            <div class="history-meta">${products.length} productos • ${capLabel} • Total $${total.toFixed(2)}</div>
+            <div class="history-meta">${products.length} productos · ${capLabel} · Total $${total.toFixed(2)}</div>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
+          <div class="history-actions">
             <div class="history-amount" role="button" tabindex="0"
                  onclick="loadHistory('${date}')"
                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadHistory('${date}')}"
                  aria-label="Cargar la lista del ${longDate}">$${total.toFixed(2)}</div>
-            <button class="history-delete" onclick="deleteHistory('${date}', event)"
-                    title="Eliminar lista" aria-label="Eliminar la lista del ${longDate}"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+            <button class="history-repeat" type="button" onclick="repeatHistory('${date}', event)"
+                    title="Repetir compra" aria-label="Repetir la compra del ${longDate}">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+            </button>
+            <button class="history-delete" type="button" onclick="deleteHistory('${date}', event)"
+                    title="Eliminar lista" aria-label="Eliminar la lista del ${longDate}">
+              <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
+            </button>
           </div>
         </div>
       `;
+
+      const month = date.slice(0, 7);
+      if (!months.has(month)) months.set(month, []);
+      months.get(month).push(item);
     });
-    
+
+    months.forEach((items, month) => {
+      html += `
+        <div class="history-month">
+          <div class="history-month-title">${formatMonthLong(month + '-01')}</div>
+          <div class="history-list">${items.join('')}</div>
+        </div>
+      `;
+    });
+
     html += '</div>';
   }
-  
+
   document.getElementById('modalContent').innerHTML = html;
   document.getElementById('statsModal').classList.add('active');
+}
+
+/**
+ * Copia los productos de una lista antigua a la lista de hoy con IDs nuevos,
+ * para repetir la compra. Se puede deshacer.
+ */
+function repeatHistory(date, event) {
+  if (event) event.stopPropagation();
+  if (!isValidDate(date)) return;
+  const raw = localStorage.getItem(`compralist_${date}`);
+  const data = safeParse(raw, null);
+  if (!data || typeof data !== 'object') {
+    showToast('No se pudo leer esa lista', 'danger');
+    return;
+  }
+  const source = normalizeProducts(data.products);
+  if (source.length === 0) {
+    showToast('Esa lista está vacía', 'warning');
+    return;
+  }
+
+  const today = getLocalDate();
+  const todayKey = `compralist_${today}`;
+  const prevRawToday = localStorage.getItem(todayKey);
+  const prevState = {
+    date: state.date,
+    products: JSON.parse(JSON.stringify(state.products)),
+    budget: state.budget,
+    budgets: JSON.parse(JSON.stringify(state.budgets))
+  };
+  const todayData = safeParse(prevRawToday, null);
+
+  state.date = today;
+  state.budget = todayData && typeof todayData === 'object' ? parseMoney(todayData.budget) : 0;
+  state.budgets = todayData && typeof todayData === 'object' ? normalizeBudgets(todayData.budgets) : {};
+  state.products = source.map(p => ({
+    id: nextId(),
+    name: p.name.slice(0, 120),
+    price: parseMoney(p.price),
+    quantity: parseQty(p.quantity),
+    category: normalizeCategory(p.category),
+    bought: false
+  }));
+  suggestionsExpanded = false;
+  saveData();
+  syncConfigInputs();
+  closeModal();
+  switchView('list');
+  showToast('Compra repetida en la lista de hoy', 'success', () => {
+    if (prevRawToday == null) localStorage.removeItem(todayKey);
+    else localStorage.setItem(todayKey, prevRawToday);
+    state.date = prevState.date;
+    state.products = prevState.products;
+    state.budget = prevState.budget;
+    state.budgets = prevState.budgets;
+    suggestionsExpanded = state.products.length === 0;
+    syncConfigInputs();
+    render();
+    renderSuggestions();
+    switchView('list');
+    showToast('Compra restaurada');
+  });
 }
 
 function loadHistory(date) {
@@ -2016,17 +2260,89 @@ function deleteHistory(date, event) {
   });
 }
 
+// ========== MENÚ, AYUDA Y ELEMENTOS PLEGABLES ==========
+function toggleAppMenu(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById('appMenu');
+  const btn = document.getElementById('menuBtn');
+  if (!menu) return;
+  const open = menu.classList.contains('hidden');
+  if (open) closeRowMenus();
+  menu.classList.toggle('hidden', !open);
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+}
+
+function closeAppMenu() {
+  const menu = document.getElementById('appMenu');
+  const btn = document.getElementById('menuBtn');
+  if (menu) menu.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function closeRowMenus(exceptId) {
+  document.querySelectorAll('.row-menu').forEach(m => {
+    if (exceptId && m.id === 'rowMenu_' + exceptId) return;
+    m.classList.add('hidden');
+    const btn = m.parentElement && m.parentElement.querySelector('.row-menu-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function toggleRowMenu(event, id) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById('rowMenu_' + id);
+  if (!menu) return;
+  const open = menu.classList.contains('hidden');
+  closeRowMenus(open ? id : null);
+  menu.classList.toggle('hidden', !open);
+  const btn = menu.parentElement && menu.parentElement.querySelector('.row-menu-btn');
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+}
+
+function handleGlobalClick(e) {
+  if (!e.target.closest('.menu-wrap')) closeAppMenu();
+  if (!e.target.closest('.row-menu-wrap')) closeRowMenus();
+  if (!e.target.closest('.quick-add-name')) closeAutocomplete();
+}
+
+function openHelp() {
+  closeAppMenu();
+  startTour();
+}
+
+function toggleAddDetails() {
+  const details = document.getElementById('addDetails');
+  const btn = document.getElementById('detailsToggle');
+  if (!details) return;
+  const open = details.classList.contains('hidden');
+  details.classList.toggle('hidden', !open);
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+}
+
+function focusProductName() {
+  const input = document.getElementById('productName');
+  if (!input) return;
+  input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  input.focus();
+}
+
 // ========== MODALES ==========
 function openConfig() {
   updateSuggestionsBadges();
+  renderCategoryBudgetFields();
   syncConfigInputs();
   renderQuarantine();
   document.getElementById('configModal').classList.add('active');
 }
 
 function closeModal(e) {
-  if (!e || e.target.classList.contains('modal') || e.target.classList.contains('close-btn')) {
+  if (!e || e.target.classList.contains('modal') || e.target.classList.contains('close-btn') ||
+      (e.target.closest && e.target.closest('.close-btn'))) {
+    const scanModal = document.getElementById('scanModal');
+    if (scanModal && scanModal.classList.contains('active')) stopScanner();
     document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
+    closeAppMenu();
+    closeRowMenus();
   }
 }
 
@@ -2174,6 +2490,403 @@ function importData() {
   input.click();
 }
 
+// ========== AUTOCOMPLETAR ==========
+let acItems = [];
+let acIndex = -1;
+
+/** Productos que más veces aparecen en el historial, con su último precio. */
+function collectFrequentProducts(limit = 20) {
+  const found = new Map();
+  const keys = Object.keys(localStorage)
+    .filter(k => LIST_KEY_RE.test(k))
+    .filter(k => isValidDate(k.match(LIST_KEY_RE)[1]))
+    .sort()
+    .reverse();
+  keys.forEach(k => {
+    const data = safeParse(localStorage.getItem(k), null);
+    if (!data || !Array.isArray(data.products)) return;
+    data.products.forEach(p => {
+      if (!p || !p.name) return;
+      const name = String(p.name).trim();
+      if (!name) return;
+      const key = name.toLowerCase();
+      if (!found.has(key)) {
+        found.set(key, {
+          name: name.slice(0, 120),
+          price: parseMoney(p.price),
+          category: normalizeCategory(p.category),
+          count: 0
+        });
+      }
+      found.get(key).count++;
+    });
+  });
+  return [...found.values()].sort((a, b) => b.count - a.count).slice(0, limit);
+}
+
+function getAutocompleteItems(query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const out = [];
+  const seen = new Set();
+
+  state.suggestions.forEach(s => {
+    const key = s.name.toLowerCase();
+    if (key.includes(q) && !seen.has(key)) {
+      seen.add(key);
+      out.push({ name: s.name, price: parseMoney(s.price), category: normalizeCategory(s.category), source: 'sugerencia' });
+    }
+  });
+
+  collectFrequentProducts(30).forEach(p => {
+    const key = p.name.toLowerCase();
+    if (key.includes(q) && !seen.has(key)) {
+      seen.add(key);
+      out.push({ name: p.name, price: p.price, category: p.category, source: 'frecuente' });
+    }
+  });
+
+  out.sort((a, b) => {
+    const aStart = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+    const bStart = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+    return aStart - bStart;
+  });
+  return out.slice(0, 8);
+}
+
+function renderAutocomplete(items) {
+  const list = document.getElementById('autocompleteList');
+  const input = document.getElementById('productName');
+  if (!list || !input) return;
+  acItems = items;
+  acIndex = -1;
+  if (!items.length) {
+    list.innerHTML = '';
+    list.classList.add('hidden');
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    return;
+  }
+  list.innerHTML = items.map((item, i) => `
+    <button type="button" class="autocomplete-item" role="option" id="acOpt_${i}" data-index="${i}"
+            onmousedown="event.preventDefault()" onclick="selectAutocompleteItem(${i})">
+      <span class="auto-name">${escapeHtml(item.name)}</span>
+      <span class="auto-meta">
+        <span class="auto-tag">${item.source}</span>
+        <span>$${item.price.toFixed(2)}</span>
+      </span>
+    </button>
+  `).join('');
+  list.classList.remove('hidden');
+  input.setAttribute('aria-expanded', 'true');
+  updateAutocompleteActive();
+}
+
+function updateAutocompleteActive() {
+  const list = document.getElementById('autocompleteList');
+  const input = document.getElementById('productName');
+  if (!list) return;
+  list.querySelectorAll('.autocomplete-item').forEach((el, i) => {
+    const active = i === acIndex;
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-selected', String(active));
+    if (active) el.scrollIntoView({ block: 'nearest' });
+  });
+  if (input) {
+    if (acIndex >= 0) input.setAttribute('aria-activedescendant', 'acOpt_' + acIndex);
+    else input.removeAttribute('aria-activedescendant');
+  }
+}
+
+function moveAutocomplete(delta) {
+  const input = document.getElementById('productName');
+  if (!input) return;
+  if (!acItems.length) {
+    const items = getAutocompleteItems(input.value);
+    if (items.length) renderAutocomplete(items);
+  }
+  if (!acItems.length) return;
+  acIndex = (acIndex + delta + acItems.length) % acItems.length;
+  if (acIndex < 0) acIndex += acItems.length;
+  updateAutocompleteActive();
+}
+
+function closeAutocomplete() {
+  const list = document.getElementById('autocompleteList');
+  const input = document.getElementById('productName');
+  if (list) {
+    list.innerHTML = '';
+    list.classList.add('hidden');
+  }
+  if (input) {
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
+  acItems = [];
+  acIndex = -1;
+}
+
+function selectAutocompleteItem(index) {
+  const item = acItems[index];
+  if (!item) return;
+  const nameInput = document.getElementById('productName');
+  const priceInput = document.getElementById('productPrice');
+  const catInput = document.getElementById('productCategory');
+  if (nameInput) nameInput.value = item.name;
+  if (priceInput) priceInput.value = String(item.price);
+  if (catInput) catInput.value = normalizeCategory(item.category);
+  closeAutocomplete();
+  addProduct();
+}
+
+function setupProductInput() {
+  const nameInput = document.getElementById('productName');
+  const priceInput = document.getElementById('productPrice');
+
+  if (nameInput) {
+    nameInput.addEventListener('input', () => {
+      renderAutocomplete(getAutocompleteItems(nameInput.value));
+    });
+    nameInput.addEventListener('focus', () => {
+      if (nameInput.value.trim()) renderAutocomplete(getAutocompleteItems(nameInput.value));
+    });
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        moveAutocomplete(1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveAutocomplete(-1);
+      } else if (e.key === 'Escape') {
+        const list = document.getElementById('autocompleteList');
+        if (list && !list.classList.contains('hidden')) {
+          e.stopPropagation();
+          closeAutocomplete();
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (acIndex >= 0 && acItems[acIndex]) selectAutocompleteItem(acIndex);
+        else {
+          closeAutocomplete();
+          addProduct();
+        }
+      }
+    });
+  }
+
+  if (priceInput) {
+    priceInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addProduct();
+      }
+    });
+  }
+}
+
+// ========== ESCÁNER DE CÓDIGO DE BARRAS ==========
+let scannerStream = null;
+let scannerTimer = null;
+let scannerDetector = null;
+
+function getBarcodeCache() {
+  const raw = safeParse(localStorage.getItem('compralist_barcodes'), {});
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+}
+
+function saveBarcodeCache(cache) {
+  try {
+    localStorage.setItem('compralist_barcodes', JSON.stringify(cache));
+  } catch (err) {
+    console.warn('No se pudo guardar la caché de códigos:', err);
+  }
+}
+
+function setScanStatus(text) {
+  const el = document.getElementById('scanStatus');
+  if (el) el.textContent = text;
+}
+
+function openScanner() {
+  closeAppMenu();
+  const modal = document.getElementById('scanModal');
+  if (!modal) return;
+  const preview = document.getElementById('scanPreviewWrap');
+  if (preview) preview.classList.add('hidden');
+  const manual = document.getElementById('scanManual');
+  if (manual) manual.classList.add('hidden');
+  const fallback = document.getElementById('scanFallbackBtn');
+  if (fallback) {
+    fallback.classList.remove('hidden');
+    fallback.textContent = 'Escribir a mano';
+  }
+  const info = document.getElementById('scanCodeInfo');
+  if (info) info.textContent = '';
+  ['scanCode', 'scanName', 'scanPrice'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const scanCat = document.getElementById('scanCategory');
+  if (scanCat) scanCat.value = 'alimentos';
+
+  modal.classList.add('active');
+
+  const hasDetector = typeof window.BarcodeDetector === 'function';
+  const hasCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  if (hasDetector && hasCamera && window.isSecureContext) {
+    startScannerCamera();
+  } else {
+    setScanStatus('Este dispositivo no puede escanear con cámara. Escribe el código y los datos a mano.');
+    showScanManual();
+  }
+}
+
+async function startScannerCamera() {
+  const preview = document.getElementById('scanPreviewWrap');
+  const video = document.getElementById('scanVideo');
+  if (!preview || !video) return;
+  setScanStatus('Apunta al código de barras');
+  preview.classList.remove('hidden');
+  const manual = document.getElementById('scanManual');
+  if (manual) manual.classList.add('hidden');
+
+  try {
+    scannerStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+    video.srcObject = scannerStream;
+    await video.play().catch(() => {});
+
+    let formats;
+    try {
+      if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        const wanted = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'];
+        formats = wanted.filter(f => supported.includes(f));
+        if (!formats.length) formats = undefined;
+      }
+    } catch (err) { formats = undefined; }
+
+    scannerDetector = formats
+      ? new window.BarcodeDetector({ formats })
+      : new window.BarcodeDetector();
+    scanNextFrame();
+  } catch (err) {
+    console.warn('No se pudo abrir la cámara:', err);
+    stopScanner();
+    setScanStatus('No se pudo abrir la cámara. Escribe el código y los datos a mano.');
+    showScanManual();
+  }
+}
+
+async function scanNextFrame() {
+  if (!scannerDetector || !scannerStream) return;
+  const video = document.getElementById('scanVideo');
+  const modal = document.getElementById('scanModal');
+  if (!modal || !modal.classList.contains('active')) {
+    stopScanner();
+    return;
+  }
+  try {
+    if (video && video.readyState >= 2) {
+      const codes = await scannerDetector.detect(video);
+      if (codes && codes.length && codes[0].rawValue) {
+        const code = String(codes[0].rawValue);
+        stopScanner();
+        handleScannedCode(code);
+        return;
+      }
+    }
+  } catch (err) { /* seguir intentando */ }
+  scannerTimer = setTimeout(scanNextFrame, 250);
+}
+
+function stopScanner() {
+  if (scannerTimer) {
+    clearTimeout(scannerTimer);
+    scannerTimer = null;
+  }
+  if (scannerStream) {
+    scannerStream.getTracks().forEach(tr => {
+      try { tr.stop(); } catch (err) { /* ignorar */ }
+    });
+    scannerStream = null;
+  }
+  const video = document.getElementById('scanVideo');
+  if (video) video.srcObject = null;
+  scannerDetector = null;
+  const preview = document.getElementById('scanPreviewWrap');
+  if (preview) preview.classList.add('hidden');
+}
+
+function showScanManual() {
+  const manual = document.getElementById('scanManual');
+  if (manual) manual.classList.remove('hidden');
+  const fallback = document.getElementById('scanFallbackBtn');
+  if (fallback) fallback.classList.add('hidden');
+  const code = document.getElementById('scanCode');
+  const name = document.getElementById('scanName');
+  if (code && !code.value) code.focus();
+  else if (name) name.focus();
+}
+
+function handleScannedCode(code) {
+  const cache = getBarcodeCache();
+  const hit = cache[code];
+  if (hit && hit.name) {
+    createProduct(hit.name, parseMoney(hit.price), normalizeCategory(hit.category));
+    closeModal();
+    showToast('Producto añadido: ' + escapeHtml(hit.name), 'success');
+    checkBudgetAlerts();
+    return;
+  }
+  const codeInput = document.getElementById('scanCode');
+  if (codeInput) codeInput.value = code;
+  const info = document.getElementById('scanCodeInfo');
+  if (info) info.textContent = `Código detectado: ${code}. Escríbelo por primera vez y lo recordaremos.`;
+  setScanStatus('Código no guardado todavía. Completa nombre y precio.');
+  const manual = document.getElementById('scanManual');
+  if (manual) manual.classList.remove('hidden');
+  const fallback = document.getElementById('scanFallbackBtn');
+  if (fallback) fallback.classList.add('hidden');
+  const nameInput = document.getElementById('scanName');
+  if (nameInput) nameInput.focus();
+}
+
+function scanManualFallback() {
+  stopScanner();
+  setScanStatus('Introduce los datos del producto.');
+  showScanManual();
+}
+
+function confirmScanManual() {
+  const code = document.getElementById('scanCode').value.trim();
+  const name = document.getElementById('scanName').value.trim().slice(0, 120);
+  const rawPrice = document.getElementById('scanPrice').value;
+  const price = parseMoney(rawPrice);
+  const category = normalizeCategory(document.getElementById('scanCategory').value);
+  if (!name) {
+    showToast('Escribe el nombre del producto', 'warning');
+    document.getElementById('scanName').focus();
+    return;
+  }
+  if (code) {
+    const cache = getBarcodeCache();
+    cache[code] = { name, price, category };
+    saveBarcodeCache(cache);
+  }
+  createProduct(name, price, category);
+  closeModal();
+  if (String(rawPrice).trim() !== '' && price === 0) {
+    showToast('Precio no válido, se guardó como 0', 'warning');
+  } else {
+    showToast('Producto añadido', 'success');
+  }
+  checkBudgetAlerts();
+}
+
+
 // ========== TOAST ==========
 
 /**
@@ -2232,9 +2945,21 @@ function hideToast() {
 
 // Atajos de teclado: Escape cierra modales, Ctrl/Cmd+Z deshace el último borrado.
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Escape') {
+    closeModal();
+    closeAppMenu();
+    closeRowMenus();
+    closeAutocomplete();
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && runLastUndo()) {
     e.preventDefault();
+  }
+});
+
+// Al volver a la app en modo compra, recuperar el bloqueo de pantalla si se perdio.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.supermarketMode && !wakeLock) {
+    requestWakeLock();
   }
 });
 

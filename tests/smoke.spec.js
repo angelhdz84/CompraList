@@ -12,7 +12,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openConfig(page) {
-  await page.click('[onclick="openConfig()"]');
+  await page.click('#menuBtn');
+  await page.click('#appMenu [onclick*="openConfig()"]');
   await expect(page.locator('#configModal')).toHaveClass(/active/);
 }
 
@@ -30,6 +31,10 @@ async function openCatBudgetSection(page) {
 
 async function setProduct(page, name, price, category = 'alimentos') {
   await page.fill('#productName', name);
+  // El precio y la categoría viven detrás del botón "Detalles".
+  if (await page.locator('#addDetails').evaluate((el) => el.classList.contains('hidden'))) {
+    await page.click('#detailsToggle');
+  }
   await page.fill('#productPrice', price);
   await page.selectOption('#productCategory', category);
   await page.click('#controlsPanel button.btn-primary');
@@ -197,6 +202,7 @@ test.describe('productos', () => {
 
   test('borrar un producto se puede deshacer', async ({ page }) => {
     await setProduct(page, 'Leche', '1.20');
+    await cards(page).first().locator('.row-menu-btn').click();
     await cards(page).first().locator('.action-btn.delete').click();
     await expect(cards(page)).toHaveCount(0);
     await expect(toast(page)).toContainText('eliminado');
@@ -327,7 +333,8 @@ test.describe('persistencia e historial', () => {
     const today = await page.evaluate(() => getLocalDate());
     // La preferencia tiene que existir ANTES de importar: si no, "sigue igual"
     // y "no se toco" son la misma asercion y no prueba nada.
-    await page.click('[onclick="toggleDarkMode()"]');
+    await page.click('#menuBtn');
+    await page.click('#appMenu [onclick*="toggleDarkMode()"]');
     expect(await page.evaluate(() => localStorage.getItem('compralist_dark'))).toBe('true');
 
     await importBackup(page, backup({
@@ -344,11 +351,17 @@ test.describe('persistencia e historial', () => {
 
     await expect(cards(page)).toHaveCount(2);
     // precio negativo -> 0, cantidad negativa -> 1, categoría inválida -> otros
-    await expect(cards(page).nth(1).locator('.product-name')).toHaveText('Caro');
-    await expect(cards(page).nth(1).locator('.category-badge')).toContainText('Otros');
-    await expect(cards(page).nth(1).locator('.unit-price')).toHaveText('$0.00 c/u');
-    await expect(cards(page).nth(1).locator('.qty-value')).toHaveText('1');
+    // (se busca por nombre porque la lista separa pendientes y comprados)
+    const caro = cards(page).filter({ hasText: 'Caro' });
+    await expect(caro.locator('.product-name')).toHaveText('Caro');
+    await expect(caro.locator('.category-badge')).toContainText('Otros');
+    await expect(caro.locator('.unit-price')).toHaveText('$0.00 c/u');
+    await expect(caro.locator('.qty-value')).toHaveText('1');
     await expect(spent(page)).toHaveText('$5.00');
+    await page.keyboard.press('Escape');
+    if (await page.locator('#suggestionsSection').evaluate((el) => el.classList.contains('collapsed'))) {
+      await page.click('#suggestionsToggle');
+    }
     await expect(page.locator('.suggestion-chip').first()).toContainText('Propia');
     // La preferencia del backup no se aplico: la del usuario sigue intacta y no
     // quedo el payload del atacante.
@@ -438,7 +451,8 @@ test.describe('compartir', () => {
     await setProduct(page, 'Leche', '1.20');
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.click('[onclick="shareList()"]');
+    await page.click('#menuBtn');
+    await page.click('#appMenu [onclick*="shareList()"]');
     await expect(toast(page)).toHaveClass(/show/);
     expect(errors).toEqual([]);
   });
@@ -698,7 +712,7 @@ test.describe('iconos', () => {
     await page.goto('/');
     await setProduct(page, 'Leche', '1,20');
     const color = await page.evaluate(() => {
-      const icon = document.querySelector('.product-card .cat-chip .icon');
+      const icon = document.querySelector('.suggestion-chip .cat-chip .icon');
       return getComputedStyle(icon).stroke;
     });
     expect(color).not.toBe('none');
@@ -749,7 +763,7 @@ test.describe('iconos', () => {
       const ACCION = ['trash', 'pencil', 'plus', 'minus', 'check', 'circle', 'refresh', 'share',
         'download', 'upload', 'gear', 'calendar', 'wallet', 'chart', 'history', 'pin', 'warning',
         'save', 'broom', 'sun', 'moon', 'pencil-line', 'list', 'gauge', 'close', 'plus-circle',
-        'layers', 'up', 'down', 'swap', 'chevron', 'checklist'];
+        'layers', 'up', 'down', 'swap', 'chevron', 'checklist', 'dots'];
       return [...document.querySelectorAll('.svg-sprite symbol[id^="i-"]')]
         .map((s) => s.id.slice(2))
         .filter((n) => !ACCION.includes(n) && !CATEGORY_ICONS.includes(n));

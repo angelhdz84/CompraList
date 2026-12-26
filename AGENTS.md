@@ -9,7 +9,7 @@ Node was introduced **only for tooling** (tests + icon generation), never as an 
 | Command | What it does |
 | --- | --- |
 | `npm run serve` | Static server on `http://127.0.0.1:4173` (`tests/server.mjs`, zero deps) |
-| `npm test` | Playwright suite (`tests/smoke.spec.js`, `tests/paleta.spec.js`, `tests/acento.spec.js`, `tests/marca.spec.js`, `tests/empty-state.spec.js`) |
+| `npm test` | Playwright suite (`tests/smoke.spec.js`, `tests/rediseno.spec.js`, `tests/paleta.spec.js`, `tests/acento.spec.js`, `tests/marca.spec.js`, `tests/marca-android.spec.js`, `tests/empty-state.spec.js`) |
 | `npx playwright test -g "coma decimal"` | Run one test by name |
 | `npx playwright test --headed --debug` | Watch a single test in a real browser |
 | `$env:PW_CHANNEL="chrome"; npx playwright test` | Run against the **system** Chrome (see below) |
@@ -67,9 +67,43 @@ espera a la fuente) y una caída de 12 a 35 pruebas en verde es puro ruido de co
 - Modals share `.modal`; only `.active` shows, and `closeModal()` closes *all* of them. Escape closes modals too.
 - Toasts: `showToast(msg, type, {label, onClick})`. The third argument turns it into an undo toast (7 s instead of 3 s)
   and registers `Ctrl/Cmd+Z` via `lastUndo`. All destructive actions use this instead of `confirm()`.
-- `css/style.css` has **no media queries** — mobile-first, no desktop breakpoints. Colours come only from the custom
-  properties in `:root` and `body.dark`; use `var(--…)`. Dark mode is `.dark` on `<body>`, supermarket mode is
-  `.supermarket-mode` on `<body>` (~lines 714–772 control what it hides).
+- `css/style.css` is **mobile-first, no desktop breakpoints**. Colours come only from the custom properties in
+  `:root` and `body.dark`; use `var(--…)`. Dark mode is `.dark` on `<body>`, supermarket mode is
+  `.supermarket-mode` on `<body>`. There are only two media queries, both for accessibility/edge cases:
+  `@media (max-height: 520px)` lifts `.empty` above the fixed bottom nav on very short screens, and
+  `@media (prefers-reduced-motion: reduce)` kills transitions/animations.
+
+## Rediseño «la lista primero»
+
+La pantalla es una columna centrada de 480 px (`.app-shell`), sin fuentes remotas (fuente del sistema y escala
+`--t-xs`..`--t-2xl`). Piezas que hay que conocer antes de tocar el markup o JS:
+
+- **Cabecera + tarjeta única de presupuesto.** Cabecera con marca, botón Modo compra (`#modeBtn`) y menú `⋯`
+  (`#menuBtn` → `#appMenu`), que contiene compartir, tema, configuración y ayuda. La tarjeta tiene `RESTANTE`
+  dominante (`#remainingBox`), barra de gasto y `GASTADO`/contador. **El menú y los menús de fila nacen con
+  `.hidden`**: cualquier test que pulse algo de dentro tiene que abrir primero el suyo (`#menuBtn` o `.row-menu-btn`).
+- **Añadir en una línea.** `#productName` + `+` (`addProduct()`). Precio y categoría viven detrás de `#detailsToggle`
+  → `#addDetails`, que nace plegado; `setProduct()` de `tests/smoke.spec.js` ya lo abre. Enter en el nombre o en el
+  precio añade y el foco vuelve a `#productName`. El autocompletado (`#autocompleteList`) mezcla sugerencias guardadas
+  y productos frecuentes del historial (último precio), con `ArrowUp/ArrowDown` + Enter y Escape para cerrar.
+- **Filas.** Separadores, casilla de 44 px, meta `cantidad × precio` + chip/dot de categoría, total tabular y menú
+  `⋮` (`editar`, `sugerencia`, `eliminar`). Pendientes arriba; comprados en una sección atenuada aparte al final.
+  `render()` en modo compra pinta solo pendientes **agrupados por categoría** siguiendo `state.categories`.
+- **Modo compra** (`toggleSupermarketMode`): clase `body.supermarket-mode` solo en memoria, intenta `Wake Lock` si el
+  navegador lo permite y lo suelta al salir o al ocultar la pestaña.
+- **Paleta de categorías.** `--cat-teal/cyan/blue/indigo/violet/fuchsia/pink/green/lime/amber/slate/brown` en
+  `:root` y `body.dark`, separadas de los semánticos (`--accent`, `--danger`, …). `DEFAULT_CATEGORIES` usa los nombres
+  de token; `categoryColorCss` / `catStyleColor` resuelven el color vivo (punto, chip, donut, leyenda). Los colores
+  viejos se migran con `OLD_COLOR_MAP`. **No uses `--danger` para categorías/estado normal**: rojo solo borrar/error.
+- **Repetir compra** (`repeatHistory`): copia los productos de una lista antigua a la fecha de hoy con IDs nuevos
+  (`nextId()`), sin tocar el presupuesto de hoy si ya existía, y el toast permite deshacer.
+- **Escáner** (`openScanner` / `handleScannedCode`): usa `BarcodeDetector` + cámara si existen y el contexto es
+  seguro; si no, muestra el formulario manual (`#scanManual`). La primera lectura de un código guarda
+  `{name, price, category}` en `compralist_barcodes`; las siguientes lo añaden directo con `createProduct`.
+  `closeModal()` para cámara y timers.
+- **Tooltips**: Tippy solo en `mouseenter` (`touch:false`, `maxWidth:220`), y `onHidden` desmonta el popper porque
+  un popper oculto montado suma `scrollWidth`. `tests/rediseno.spec.js` comprueba que no hay desborde a 320/360/390/480
+  en claro y oscuro.
 
 ## Iconos: sprite SVG, cero emojis
 
@@ -85,8 +119,10 @@ Capacitor. Son:
 | `<symbol id="i-checklist">` | el mismo dibujo en viewBox 24 | el **logo de la cabecera**, dentro de la app |
 | `tools/android-icons/*.xml` | el mismo dibujo en vectorial | el **icono del launcher** en Android |
 
-Dibujo de referencia, en coordenadas de un lienzo de 512: rectángulo `146,132 220x256 rx34`, trazo
-`32`, check en `(206,264) (244,302) (318,212)`.
+Dibujo de referencia actual (**bolsa con check**), en coordenadas de un lienzo de 512: bolsa `rect x=136 y=180
+width=240 height=216 rx=32`; asa `M192 216 V184 a64 64 0 0 1 128 0 V216`; check `M208 300 L240 336 L304 272`;
+trazo `32`. En el sprite (24) es `rect x=6.375 y=8.4375 width=11.25 height=10.125 rx=1.5`, asa
+`M9 10.125V8.625a3 3 0 0 1 6 0v1.5`, check `M9.75 14.0625 11.25 15.75 14.25 12.75`.
 
 **`tests/marca.spec.js` es el guardián, y mira PÍXELES, no cadenas.** Ya pasó: comparar el texto de
 los ficheros daba "ok" mientras el generador usaba un portapapeles más ancho que el SVG
@@ -340,8 +376,9 @@ Keys are prefixed `compralist_`. Per-list keys embed the date: `compralist_<YYYY
 `{ products, budget, budgets, date }`. **History is not a stored list** — `renderHistory()` discovers lists by scanning
 `compralist_` keys, stripping the prefix, and keeping only those matching `LIST_KEY_RE` *and* `isValidDate()`.
 
-- Non-date keys (`compralist_dark`, `compralist_onboarding`, `compralist_tour`, `compralist_suggestions`) share the
-  namespace and survive only because that filter skips them.
+- Non-date keys (`compralist_dark`, `compralist_onboarding`, `compralist_tour`, `compralist_suggestions`,
+  `compralist_categories`, `compralist_barcodes`) share the namespace and survive only because that filter skips them.
+  `compralist_barcodes` guarda `{ [codigo]: { name, price, category } }` para que el escáner recuerde la primera lectura.
 - **`cleanInvalidData()` must only touch keys matching `LIST_KEY_RE`.** It previously deleted *any* `compralist_*` key
   whose suffix wasn't a date, which wiped the dark-mode preference, the onboarding/tour flags and all custom
   suggestions. Re-check that guard if you touch this function.

@@ -106,7 +106,12 @@ async function abrir(page, { productos = 0, pantalla = null, dark = false }) {
   await page.reload();
   await page.waitForSelector('.bottom-nav');
   if (pantalla) {
-    await page.click(pantalla);
+    if (pantalla === TECLAS.config) {
+      await page.click('#menuBtn');
+      await page.click('button[aria-label="Abrir configuración"]');
+    } else {
+      await page.click(pantalla);
+    }
     await page.waitForTimeout(350);
   }
   await page.waitForTimeout(150);

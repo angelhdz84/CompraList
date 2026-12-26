@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#4f46e5">
   <meta name="description" content="CompraLIST Pro: listas de compras rapidas con control de presupuesto, estadisticas e historial.">
   <meta name="mobile-web-app-capable" content="yes">
@@ -13,14 +13,6 @@
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <title>CompraLIST Pro</title>
-  <!-- Fuente Montserrat -->
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- La fuente es la unica peticion externa y no debe bloquear el pintado: con
-       media="print" se descarga sin Aplicarse hasta que llega, y si no llega
-       nunca (sin red) la app se dibuja igual con las fuentes de reserva. -->
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap"
-        rel="stylesheet" media="print" onload="this.media='all'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet"></noscript>
   <!-- Driver.js para tutoriales -->
   <link rel="stylesheet" href="css/driver.css"/>
   <script src="js/driver.js.iife.js"></script>
@@ -42,7 +34,7 @@
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 12 22l-9-9V4a1 1 0 0 1 1-1h9l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
   <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h2.5l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 7H5.5"/></symbol>
-  <symbol id="i-checklist" viewBox="0 0 24 24"><rect x="6.84" y="6.19" width="10.31" height="12" rx="1.59"/><path d="M9.66 12.38 11.44 14.16 14.91 9.94"/></symbol><symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4H6Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+  <symbol id="i-checklist" viewBox="0 0 24 24"><path d="M9 10.125V8.625a3 3 0 0 1 6 0v1.5"/><rect x="6.375" y="8.4375" width="11.25" height="10.125" rx="1.5"/><path d="M9.75 14.0625 11.25 15.75 14.25 12.75"/></symbol><symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4H6Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
   <symbol id="i-pantry" viewBox="0 0 24 24"><path d="M4 3h16"/><path d="M5 3v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3"/><path d="M7 12v9"/><path d="M17 12v9"/><path d="M7 21h10"/></symbol>
   <symbol id="i-frozen" viewBox="0 0 24 24"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5 4.9 17.5"/><path d="M12 6.5 9.8 4.3M12 6.5l2.2-2.2M12 17.5l-2.2 2.2M12 17.5l2.2 2.2"/></symbol>
   <symbol id="i-bakery" viewBox="0 0 24 24"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z"/><path d="M8 6V4M12 6V3M16 6V4"/></symbol>
@@ -52,6 +44,7 @@
   <!-- ===================== ACCIONES ===================== -->
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M10 11v6M14 11v6"/></symbol>
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M20 14.7V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5.3"/><path d="m18 2 4 4L12 16l-4 1 1-4L18 2Z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
@@ -293,119 +286,169 @@
        con una fuente desde CSS, el unico icono que no pasaba por el sprite. -->
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.4 5.4 6.6 6.6-6.6 6.6"/></symbol>
 </svg>
-  <!-- Header -->
-  <header class="header">
-    <div class="header-top">
-      <div class="logo">
-        <svg class="icon" aria-hidden="true"><use href="#i-checklist"/></svg>
-        CompraLIST
+  <!-- Aplicación -->
+  <div class="app-shell">
+    <header class="header" id="header">
+      <div class="header-top">
+        <div class="logo">
+          <svg class="icon" aria-hidden="true"><use href="#i-checklist"/></svg>
+          <span>CompraLIST</span>
+        </div>
+        <div class="header-actions">
+          <button class="mode-toggle" id="modeBtn" type="button" onclick="toggleSupermarketMode()" title="Modo compra"
+                  aria-pressed="false" aria-label="Modo compra">
+            <svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg>
+            <span>Modo compra</span>
+          </button>
+          <div class="menu-wrap">
+            <button class="icon-btn" id="menuBtn" type="button" onclick="toggleAppMenu(event)"
+                    aria-haspopup="true" aria-expanded="false" aria-label="Más opciones" title="Más opciones">
+              <svg class="icon" aria-hidden="true"><use href="#i-dots"/></svg>
+            </button>
+            <div class="app-menu hidden" id="appMenu" role="menu" aria-label="Menú de la aplicación">
+              <button type="button" class="menu-item" role="menuitem" onclick="shareList(); closeAppMenu()">
+                <svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>
+                <span>Compartir lista</span>
+              </button>
+              <button type="button" class="menu-item" role="menuitem" id="darkModeBtn"
+                      onclick="toggleDarkMode(); closeAppMenu()" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
+                <span id="darkModeLabel">Tema oscuro</span>
+              </button>
+              <button type="button" class="menu-item" role="menuitem" onclick="openConfig(); closeAppMenu()"
+                      aria-label="Abrir configuración">
+                <svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>
+                <span>Configuración</span>
+              </button>
+              <button type="button" class="menu-item" role="menuitem" onclick="openHelp(); closeAppMenu()">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+                <span>Ayuda y recorrido</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="header-actions">
-        <button class="icon-btn" onclick="shareList()" title="Compartir lista" aria-label="Compartir la lista">
-          <svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>
-        </button>
-        <button class="icon-btn" onclick="toggleSupermarketMode()" id="modeBtn" title="Modo Supermercado"
-                  aria-pressed="false" aria-label="Modo supermercado">
-          <svg class="icon" aria-hidden="true" data-icon="mode"><use href="#i-cart"/></svg>
-        </button>
-        <button class="icon-btn" onclick="toggleDarkMode()" id="darkModeBtn" title="Modo oscuro"
-                  aria-pressed="false" aria-label="Modo oscuro">
-          <svg class="icon" aria-hidden="true" data-icon="theme"><use href="#i-moon"/></svg>
-        </button>
-        <button class="icon-btn" onclick="openConfig()" title="Configuración" aria-label="Abrir configuración">
-          <svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>
-          <span class="config-badge" id="configBadge">0</span>
-        </button>
-      </div>
-    </div>
-    
-    <div class="progress-container">
-      <div class="progress-info">
-        <span id="progressText">0 de 0 productos</span>
-        <span id="progressPercent">0%</span>
-      </div>
-      <div class="progress-bar-bg">
-        <div class="progress-bar-fill" id="progressBar" style="width: 0%"></div>
-      </div>
-    </div>
 
-    <div class="budget-bar">
-      <div class="budget-item">
-        <div class="u-meter-label">PRESUPUESTO</div>
-        <div id="budgetDisplay">$0.00</div>
+      <div class="shopping-bar" aria-label="Resumen del modo compra">
+        <div class="shopping-bar-info">
+          <span class="u-meter-label">RESTANTE</span>
+          <span class="shopping-remaining" id="shoppingRemaining">$0.00</span>
+        </div>
+        <span class="shopping-bar-hint" id="shoppingCount">0 pendientes</span>
       </div>
-      <div class="budget-item" id="spentBox">
-        <div class="u-meter-label">GASTADO</div>
-        <div id="spentDisplay">$0.00</div>
-      </div>
-      <div class="budget-item" id="remainingBox">
-        <div class="u-meter-label">RESTANTE</div>
-        <div id="remainingDisplay">$0.00</div>
-      </div>
-    </div>
-  </header>
 
-  <!-- Sugerencias Rápidas -->
-  <div class="suggestions-section">
-    <div class="suggestions-header">
-      <div class="suggestions-title">
-        <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
-        Sugerencias Rápidas
-      </div>
-      <span class="suggestions-badge" id="suggestionsBadge">0/20</span>
-    </div>
-    <div class="suggestions-bar" id="suggestionsBar"></div>
-  </div>
+      <section class="budget-card" aria-label="Resumen del presupuesto">
+        <div class="budget-bar">
+          <div class="budget-item" id="remainingBox">
+            <div class="u-meter-label">RESTANTE</div>
+            <div id="remainingDisplay">$0.00</div>
+          </div>
+          <div class="budget-item" id="budgetBox">
+            <div class="u-meter-label">PRESUPUESTO</div>
+            <div id="budgetDisplay">$0.00</div>
+          </div>
+          <div class="budget-item" id="spentBox">
+            <div class="u-meter-label">GASTADO</div>
+            <div id="spentDisplay">$0.00</div>
+          </div>
+        </div>
+        <div class="progress-container">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressBar" style="width: 0%"></div>
+          </div>
+          <div class="progress-info">
+            <span id="progressText">0 de 0 productos</span>
+            <span id="progressPercent">0%</span>
+          </div>
+        </div>
+      </section>
+    </header>
 
-  <!-- Controles de agregar producto -->
-  <div class="add-product-card" id="controlsPanel">
-    <div class="add-product-title">
-      <svg class="icon" aria-hidden="true"><use href="#i-plus-circle"/></svg>
-      Agregar producto
-    </div>
-    <div class="input-row">
-      <div class="input-group">
-        <input type="text" id="productName" placeholder="¿Qué necesitas?" autocomplete="off" data-tippy-content="Escribe el nombre del producto y presiona Enter">
+    <!-- Sugerencias rápidas -->
+    <section class="suggestions-section" id="suggestionsSection" aria-label="Sugerencias rápidas">
+      <div class="suggestions-header">
+        <button type="button" class="suggestions-toggle" id="suggestionsToggle" onclick="toggleSuggestions()"
+                aria-expanded="true" aria-controls="suggestionsBar">
+          <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+          <span class="suggestions-title">Sugerencias rápidas</span>
+          <span class="suggestions-badge" id="suggestionsBadge">0/20</span>
+          <svg class="icon suggestions-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
       </div>
-      <div class="input-group">
-        <input type="text" id="productPrice" placeholder="Precio" inputmode="decimal" autocomplete="off" data-tippy-content="Precio por unidad (opcional, admite 1.20 o 1,20)">
+      <div class="suggestions-bar" id="suggestionsBar"></div>
+    </section>
+
+    <!-- Añadir producto -->
+    <section class="add-product-card" id="controlsPanel" aria-label="Añadir producto">
+      <div class="quick-add-row">
+        <div class="input-group quick-add-name">
+          <input type="text" id="productName" placeholder="¿Qué necesitas?" autocomplete="off"
+                 aria-label="Nombre del producto" role="combobox" aria-autocomplete="list"
+                 aria-expanded="false" aria-controls="autocompleteList"
+                 data-tippy-content="Escribe el nombre del producto y pulsa Enter">
+          <div class="autocomplete-list hidden" id="autocompleteList" role="listbox" aria-label="Sugerencias de productos"></div>
+        </div>
+        <button type="button" class="icon-btn scan-btn" id="scanBtn" onclick="openScanner()"
+                title="Escanear código de barras" aria-label="Escanear código de barras">
+          <svg class="icon" aria-hidden="true"><use href="#i-codigo-barras"/></svg>
+        </button>
+        <button type="button" class="btn btn-primary quick-add-btn" onclick="addProduct()"
+                title="Agregar producto" aria-label="Agregar producto"
+                data-tippy-content="Agregar producto a la lista">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+        </button>
       </div>
-    </div>
-    <div class="input-row">
-      <select id="productCategory" data-tippy-content="Selecciona una categoría">
-        <option value="alimentos">Alimentos</option>
-        <option value="bebidas">Bebidas</option>
-        <option value="limpieza">Limpieza</option>
-        <option value="otros">Otros</option>
-      </select>
-      <button class="btn btn-primary" onclick="addProduct()" data-tippy-content="Agregar producto a la lista">
-        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
-        Agregar
+      <button type="button" class="details-toggle" id="detailsToggle" onclick="toggleAddDetails()"
+              aria-expanded="false" aria-controls="addDetails">
+        <svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        <span>Detalles</span>
+        <span class="details-hint">precio y categoría</span>
       </button>
-    </div>
-  </div>
+      <div class="add-details hidden" id="addDetails">
+        <div class="input-row">
+          <div class="input-group">
+            <label class="u-block-label" for="productPrice">Precio unitario</label>
+            <input type="text" id="productPrice" placeholder="0.00" inputmode="decimal" autocomplete="off"
+                   data-tippy-content="Precio por unidad (admite 1.20 o 1,20)">
+          </div>
+          <div class="input-group">
+            <label class="u-block-label" for="productCategory">Categoría</label>
+            <select id="productCategory" data-tippy-content="Selecciona una categoría">
+              <option value="alimentos">Alimentos</option>
+              <option value="bebidas">Bebidas</option>
+              <option value="limpieza">Limpieza</option>
+              <option value="otros">Otros</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
 
-  <!-- Lista de productos -->
-  <div class="product-list" id="productList"></div>
+    <!-- Lista de productos -->
+    <main class="app-main">
+      <div class="product-list" id="productList"></div>
 
-  <!-- Empty State mejorado -->
-  <div class="empty hidden" id="emptyState">
-    <svg class="icon icon-xl" aria-hidden="true"><use href="#i-cart"/></svg>
-    <div class="empty-title">¡Empieza a comprar!</div>
-    <p class="empty-text">Agrega productos o elige una sugerencia rápida.</p>
+      <!-- Estado vacío -->
+      <div class="empty hidden" id="emptyState">
+        <svg class="icon icon-xl" aria-hidden="true"><use href="#i-cart"/></svg>
+        <div class="empty-title">Tu lista está vacía</div>
+        <p class="empty-text">Añade tu primer producto arriba o elige una sugerencia rápida.</p>
+        <button type="button" class="btn btn-secondary empty-action" onclick="focusProductName()">Añadir producto</button>
+      </div>
+    </main>
   </div>
 
   <!-- Bottom Nav -->
-  <nav class="bottom-nav">
-    <button class="nav-item active" onclick="switchView('list')" aria-current="page" data-tippy-content="Ver tu lista de compras">
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <button class="nav-item active" type="button" onclick="switchView('list')" aria-current="page" data-tippy-content="Ver tu lista de compras">
       <svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>
       <span>Lista</span>
     </button>
-    <button class="nav-item" onclick="switchView('stats')" data-tippy-content="Estadísticas y gráficos">
+    <button class="nav-item" type="button" onclick="switchView('stats')" data-tippy-content="Estadísticas y gráficos">
       <svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>
       <span>Stats</span>
     </button>
-    <button class="nav-item" onclick="switchView('history')" data-tippy-content="Historial de compras anteriores">
+    <button class="nav-item" type="button" onclick="switchView('history')" data-tippy-content="Historial de compras anteriores">
       <svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>
       <span>Historial</span>
     </button>
@@ -416,32 +459,28 @@
     <div class="modal-content" onclick="event.stopPropagation()">
       <div class="modal-header">
         <div class="modal-title">¡Bienvenido a CompraLIST!</div>
-        <button class="close-btn" onclick="skipOnboarding()" aria-label="Cerrar la introducción"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <button class="close-btn" type="button" onclick="skipOnboarding()" aria-label="Cerrar la introducción"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div id="onboardingSlides">
-        <!-- Slide 1 -->
         <div class="onboarding-slide" data-slide="0">
           <svg class="icon icon-xl" aria-hidden="true"><use href="#i-cart"/></svg>
           <h2>Organiza tus compras</h2>
-          <p>Crea listas rápidas, lleva el control de tu presupuesto y nunca olvides nada.</p>
+          <p>Crea listas rápidas, lleva el control de tu presupuesto y no olvides nada.</p>
         </div>
-        <!-- Slide 2 -->
         <div class="onboarding-slide hidden" data-slide="1">
           <svg class="icon icon-xl" aria-hidden="true"><use href="#i-plus-circle"/></svg>
-          <h2>Agrega productos fácilmente</h2>
-          <p>Escribe el nombre o elige una sugerencia rápida. ¡Incluso puedes escanear códigos de barras (próximamente)!</p>
+          <h2>Añade productos fácilmente</h2>
+          <p>Escribe el nombre, elige una sugerencia o escanea un código de barras.</p>
         </div>
-        <!-- Slide 3 -->
         <div class="onboarding-slide hidden" data-slide="2">
           <svg class="icon icon-xl" aria-hidden="true"><use href="#i-gauge"/></svg>
           <h2>Sigue tu progreso</h2>
           <p>La barra de progreso y el presupuesto te ayudan a no pasarte de gastos.</p>
         </div>
-        <!-- Slide 4 -->
         <div class="onboarding-slide hidden" data-slide="3">
           <svg class="icon icon-xl" aria-hidden="true"><use href="#i-chart"/></svg>
           <h2>Estadísticas e historial</h2>
-          <p>Consulta cuánto gastaste y revisa compras anteriores.</p>
+          <p>Consulta cuánto gastaste y repite tus compras habituales.</p>
         </div>
       </div>
       <div class="onboarding-dots" id="onboardingDots">
@@ -451,93 +490,98 @@
         <span class="dot"></span>
       </div>
       <div class="onboarding-buttons">
-        <button class="btn btn-secondary" onclick="prevSlide()" id="onboardingPrev">Anterior</button>
-        <button class="btn btn-primary" onclick="nextSlide()" id="onboardingNext">Siguiente</button>
-        <button class="btn btn-secondary" onclick="skipOnboarding()" id="onboardingSkip">Saltar</button>
+        <button class="btn btn-secondary" type="button" onclick="prevSlide()" id="onboardingPrev">Anterior</button>
+        <button class="btn btn-primary" type="button" onclick="nextSlide()" id="onboardingNext">Siguiente</button>
+        <button class="btn btn-secondary" type="button" onclick="skipOnboarding()" id="onboardingSkip">Saltar</button>
       </div>
       <div class="u-center">
-        <button class="btn btn-secondary" onclick="startTour()" id="onboardingTour" class="hidden">Hacer un recorrido</button>
+        <button class="btn btn-secondary hidden" type="button" onclick="startTour()" id="onboardingTour">Hacer un recorrido</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Configuración (agregar botón para reiniciar tour) -->
+  <!-- Modal Configuración -->
   <div class="modal" id="configModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Configuración" data-modal="configModal">
-    <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-content modal-tall" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <div class="modal-title">Configuración</div>
-        <button class="close-btn" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg> Configuración</div>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      
-      <div class="u-stack">
-        <div>
-          <label class="u-block-label" for="configDate"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg> Fecha de compra</label>
-          <input type="date" id="configDate" onchange="changeDate()">
-        </div>
-        
-        <div>
-          <label class="u-block-label" for="configBudget"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg> Presupuesto total ($)</label>
-          <input type="text" id="configBudget" placeholder="0.00" inputmode="decimal" autocomplete="off" oninput="updateBudgetRealtime()">
-        </div>
 
-        <details class="cat-budget-config">
-          <summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron"/></svg><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg> Límites por categoría (opcional)</summary>
-          <p class="cleanup-info mb-3">
-            Un tope independiente por categoría. Se avisa al cruzar el 80% y al superarlo.
-          </p>
-          <div class="cat-budget-grid" id="catBudgetFields"></div>
-        </details>
-
-        <div class="u-card">
-          <div class="u-section-title"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg> Respaldo de datos</div>
-          <div class="u-row">
-            <button class="btn btn-secondary w-full" onclick="exportData()"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Exportar</button>
-            <button class="btn btn-secondary w-full" onclick="importData()"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Importar</button>
+      <div class="config-sections">
+        <section class="config-section">
+          <h3 class="section-heading"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg> Compra</h3>
+          <div class="u-stack">
+            <div>
+              <label class="u-block-label" for="configDate">Fecha de compra</label>
+              <input type="date" id="configDate" onchange="changeDate()">
+            </div>
+            <div>
+              <label class="u-block-label" for="configBudget">Presupuesto total ($)</label>
+              <input type="text" id="configBudget" placeholder="0.00" inputmode="decimal" autocomplete="off" oninput="updateBudgetRealtime()">
+            </div>
+            <details class="cat-budget-config">
+              <summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron"/></svg><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg> Límites por categoría (opcional)</summary>
+              <p class="cleanup-info mb-3">Un tope independiente por categoría. Se avisa al cruzar el 80% y al superarlo.</p>
+              <div class="cat-budget-grid" id="catBudgetFields"></div>
+            </details>
           </div>
-        </div>
+        </section>
 
-        <button class="btn btn-secondary w-full" onclick="openCategoriesManager()"
-                class="bd-accent">
-          <svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
-          Gestionar Categorías
-        </button>
-
-        <div class="u-card u-card-star">
-          <div class="u-section-title t-star">
-            <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Sugerencias Rápidas <span id="configSuggestionsCount" class="badge-count">0/20</span>
+        <section class="config-section">
+          <h3 class="section-heading"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg> Catálogo</h3>
+          <div class="u-stack">
+            <button class="btn btn-secondary w-full" type="button" onclick="openCategoriesManager()">
+              <svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+              Gestionar categorías
+            </button>
+            <div class="config-suggestions">
+              <div class="u-row-between">
+                <span class="config-suggestions-label"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Sugerencias rápidas</span>
+                <span id="configSuggestionsCount" class="badge-count">0/20</span>
+              </div>
+              <button class="btn btn-secondary w-full" type="button" onclick="openSuggestionsManager()">
+                <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Gestionar sugerencias
+              </button>
+            </div>
           </div>
-          <div class="u-row">
-            <button class="btn btn-secondary w-full" onclick="openSuggestionsManager()" class="bd-star">
-              <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Gestionar Sugerencias
+        </section>
+
+        <section class="config-section">
+          <h3 class="section-heading"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg> Datos</h3>
+          <div class="u-stack">
+            <div class="u-row">
+              <button class="btn btn-secondary w-full" type="button" onclick="exportData()"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Exportar</button>
+              <button class="btn btn-secondary w-full" type="button" onclick="importData()"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Importar</button>
+            </div>
+            <div id="quarantineBox" class="hidden"></div>
+            <div class="cleanup-section">
+              <div class="cleanup-text"><svg class="icon" aria-hidden="true"><use href="#i-broom"/></svg> Limpieza de datos</div>
+              <div class="cleanup-info">Elimina solo listas con fecha inválida (ej. 2026-13-45). No toca tus preferencias (tema, onboarding, sugerencias).</div>
+              <button class="btn btn-secondary w-full" type="button" onclick="cleanInvalidData()">
+                <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Limpiar fechas inválidas
+              </button>
+            </div>
+            <button class="btn btn-secondary w-full bd-danger" type="button" onclick="clearAll()">
+              <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Borrar lista actual
             </button>
           </div>
-        </div>
+        </section>
 
-        <div class="cleanup-section">
-          <div class="cleanup-text"><svg class="icon" aria-hidden="true"><use href="#i-broom"/></svg> Limpieza de Datos</div>
-          <div class="cleanup-info">
-            Elimina solo listas con fecha inválida (ej. 2026-13-45). No toca tus preferencias
-            (tema, onboarding, sugerencias).
+        <section class="config-section">
+          <h3 class="section-heading"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg> Apariencia</h3>
+          <div class="u-stack">
+            <button class="btn btn-secondary w-full" type="button" onclick="toggleDarkMode()">
+              <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg> Cambiar tema
+            </button>
+            <button class="btn btn-secondary w-full" type="button" onclick="restartTour()">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Ver tutorial otra vez
+            </button>
           </div>
-          <button class="btn btn-danger w-full" onclick="cleanInvalidData()">
-            <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Limpiar Fechas Inválidas
-          </button>
-        </div>
-
-        <div id="quarantineBox" class="hidden"></div>
-
-        <button class="btn btn-secondary w-full bd-accent" onclick="restartTour()">
-          <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Ver tutorial otra vez
-        </button>
-
-        <button class="btn btn-primary w-full" onclick="saveConfig()">
-          Guardar Cambios
-        </button>
-        
-        <button class="btn btn-secondary w-full bd-danger" onclick="clearAll()">
-          <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Borrar Lista Actual
-        </button>
+        </section>
       </div>
+
+      <button class="btn btn-primary w-full config-save" type="button" onclick="saveConfig()">Guardar cambios</button>
     </div>
   </div>
 
@@ -545,31 +589,27 @@
   <div class="modal" id="editModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Editar producto" data-modal="editModal">
     <div class="modal-content" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Editar Producto</div>
-        <button class="close-btn" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Editar producto</div>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      
       <div class="u-stack">
         <input type="hidden" id="editId">
-        
         <div>
-          <label class="u-block-label">Nombre</label>
+          <label class="u-block-label" for="editName">Nombre</label>
           <input type="text" id="editName" placeholder="Nombre del producto">
         </div>
-        
         <div class="u-row-md">
           <div class="u-flex-1">
-            <label class="u-block-label">Precio unitario</label>
-            <input type="text" id="editPrice" step="0.01" placeholder="0.00" inputmode="decimal" autocomplete="off">
+            <label class="u-block-label" for="editPrice">Precio unitario</label>
+            <input type="text" id="editPrice" placeholder="0.00" inputmode="decimal" autocomplete="off">
           </div>
           <div class="u-flex-1">
-            <label class="u-block-label">Cantidad</label>
+            <label class="u-block-label" for="editQty">Cantidad</label>
             <input type="number" id="editQty" min="1" step="1" placeholder="1" inputmode="numeric">
           </div>
         </div>
-        
         <div>
-          <label class="u-block-label">Categoría</label>
+          <label class="u-block-label" for="editCategory">Categoría</label>
           <select id="editCategory">
             <option value="alimentos">Alimentos</option>
             <option value="bebidas">Bebidas</option>
@@ -577,10 +617,9 @@
             <option value="otros">Otros</option>
           </select>
         </div>
-
         <div class="u-row-top">
-          <button class="btn btn-secondary w-full" onclick="closeModal()">Cancelar</button>
-          <button class="btn btn-primary w-full" onclick="saveEdit()">Guardar Cambios</button>
+          <button class="btn btn-secondary w-full" type="button" onclick="closeModal()">Cancelar</button>
+          <button class="btn btn-primary w-full" type="button" onclick="saveEdit()">Guardar cambios</button>
         </div>
       </div>
     </div>
@@ -591,35 +630,31 @@
     <div class="modal-content" onclick="event.stopPropagation()">
       <div class="modal-header">
         <div class="modal-title" id="modalTitle"></div>
-        <button class="close-btn" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      
-      <div id="modalContent">
-        <!-- Contenido dinámico -->
-      </div>
+      <div id="modalContent"></div>
     </div>
   </div>
 
   <!-- Modal Gestión de Categorías -->
   <div class="modal" id="categoriesModal" onclick="closeModal(event)" role="dialog" aria-modal="true"
        aria-label="Gestión de categorías" data-modal="categoriesModal">
-    <div class="modal-content" onclick="event.stopPropagation()" class="modal-tall">
+    <div class="modal-content modal-tall" onclick="event.stopPropagation()">
       <div class="modal-header">
         <div class="modal-title">
           <svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
           Categorías
         </div>
-        <button class="close-btn" onclick="closeModal()" aria-label="Cerrar">
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar">
           <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </div>
 
       <div class="cat-form mb-4">
-        <div class="u-section-title" id="catFormTitle" class="mb-0">Nueva categoría</div>
+        <div class="u-section-title mb-0" id="catFormTitle">Nueva categoría</div>
         <label class="cat-form-label">
           <span>Nombre</span>
-          <input type="text" id="catName" maxlength="24" placeholder="Ej. Congelados"
-                 autocomplete="off">
+          <input type="text" id="catName" maxlength="24" placeholder="Ej. Congelados" autocomplete="off">
         </label>
         <div>
           <div class="u-meter-label mb-1">Icono</div>
@@ -630,8 +665,8 @@
           <div class="color-picker" id="catColorPicker"></div>
         </div>
         <div class="u-row">
-          <button class="btn btn-primary u-flex-1" id="catSubmitBtn" onclick="submitCategoryForm()">Agregar</button>
-          <button class="btn btn-secondary u-flex-1 hidden" id="catCancelBtn" onclick="resetCategoryForm()">Cancelar</button>
+          <button class="btn btn-primary u-flex-1" type="button" id="catSubmitBtn" onclick="submitCategoryForm()">Agregar</button>
+          <button class="btn btn-secondary u-flex-1 hidden" type="button" id="catCancelBtn" onclick="resetCategoryForm()">Cancelar</button>
         </div>
       </div>
 
@@ -640,8 +675,7 @@
 
       <div class="restore-defaults">
         <div class="restore-defaults-text"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg> ¿Se te borró alguna categoría?</div>
-        <button class="btn btn-secondary w-full" onclick="restoreDefaultCategories()"
-                class="bd-warning">
+        <button class="btn btn-secondary w-full" type="button" onclick="restoreDefaultCategories()">
           <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
           Restaurar las 4 predeterminadas
         </button>
@@ -651,47 +685,39 @@
 
   <!-- Modal Gestión de Sugerencias -->
   <div class="modal" id="suggestionsModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Gestión de sugerencias" data-modal="suggestionsModal">
-    <div class="modal-content" onclick="event.stopPropagation()" class="modal-tall">
+    <div class="modal-content modal-tall" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Gestión de Sugerencias <span id="managerBadge" class="t-muted-sm">(0/20)</span></div>
-        <button class="close-btn" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Sugerencias <span id="managerBadge" class="t-muted-sm">(0/20)</span></div>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      
       <div id="suggestionsModalContent">
         <div class="add-suggestion-form">
-          <div class="form-title"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Agregar Nueva Sugerencia</div>
+          <div class="form-title"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Agregar nueva sugerencia</div>
           <div class="form-row">
-            <input type="text" id="newSuggestionName" placeholder="Nombre del producto" class="u-flex-2">
-            <input type="text" id="newSuggestionPrice" placeholder="0.00" inputmode="decimal" class="u-flex-1" autocomplete="off">
+            <input type="text" id="newSuggestionName" placeholder="Nombre del producto" class="u-flex-2" aria-label="Nombre de la sugerencia">
+            <input type="text" id="newSuggestionPrice" placeholder="0.00" inputmode="decimal" class="u-flex-1" autocomplete="off" aria-label="Precio de la sugerencia">
           </div>
           <div class="form-row">
-            <select id="newSuggestionCategory" class="u-flex-1">
+            <select id="newSuggestionCategory" class="u-flex-1" aria-label="Categoría de la sugerencia">
               <option value="alimentos">Alimentos</option>
               <option value="bebidas">Bebidas</option>
               <option value="limpieza">Limpieza</option>
               <option value="otros">Otros</option>
             </select>
-            <button class="btn btn-primary" onclick="addNewSuggestion()" class="u-flex-1">
-              Agregar
-            </button>
+            <button class="btn btn-primary u-flex-1" type="button" onclick="addNewSuggestion()">Agregar</button>
           </div>
         </div>
-
         <div class="suggestions-table-header">
           <div>Producto</div>
           <div>Precio</div>
           <div>Categoría</div>
           <div></div>
         </div>
-        
-        <div id="suggestionsTableBody" class="scroll-box">
-          <!-- Filas dinámicas -->
-        </div>
-
+        <div id="suggestionsTableBody" class="scroll-box"></div>
         <div class="restore-defaults">
           <div class="restore-defaults-text"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg> ¿Perdiste tus sugerencias?</div>
-          <button class="btn btn-secondary w-full" onclick="restoreDefaultSuggestions()" class="bd-warning">
-            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Restaurar Sugerencias Predeterminadas
+          <button class="btn btn-secondary w-full" type="button" onclick="restoreDefaultSuggestions()">
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Restaurar sugerencias predeterminadas
           </button>
         </div>
       </div>
@@ -702,25 +728,22 @@
   <div class="modal" id="editSuggestionModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Editar sugerencia" data-modal="editSuggestionModal">
     <div class="modal-content" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Editar Sugerencia Rápida</div>
-        <button class="close-btn" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Editar sugerencia rápida</div>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      
       <div class="u-stack">
         <input type="hidden" id="editSuggestionIndex">
-        
         <div>
-          <label class="u-block-label">Nombre</label>
+          <label class="u-block-label" for="editSuggestionName">Nombre</label>
           <input type="text" id="editSuggestionName" placeholder="Nombre del producto">
         </div>
-        
         <div class="u-row-md">
           <div class="u-flex-1">
-            <label class="u-block-label">Precio</label>
-            <input type="text" id="editSuggestionPrice" step="0.01" placeholder="0.00" inputmode="decimal" autocomplete="off">
+            <label class="u-block-label" for="editSuggestionPrice">Precio</label>
+            <input type="text" id="editSuggestionPrice" placeholder="0.00" inputmode="decimal" autocomplete="off">
           </div>
           <div class="u-flex-1">
-            <label class="u-block-label">Categoría</label>
+            <label class="u-block-label" for="editSuggestionCategory">Categoría</label>
             <select id="editSuggestionCategory">
               <option value="alimentos">Alimentos</option>
               <option value="bebidas">Bebidas</option>
@@ -729,14 +752,58 @@
             </select>
           </div>
         </div>
-
         <div class="u-row-top">
-          <button class="btn btn-secondary w-full" onclick="closeModal()">Cancelar</button>
-          <button class="btn btn-danger w-full" onclick="deleteSuggestionFromEdit()">
+          <button class="btn btn-secondary w-full" type="button" onclick="closeModal()">Cancelar</button>
+          <button class="btn btn-danger w-full" type="button" onclick="deleteSuggestionFromEdit()">
             <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Eliminar
           </button>
-          <button class="btn btn-primary w-full" onclick="saveSuggestionEdit()">Guardar</button>
+          <button class="btn btn-primary w-full" type="button" onclick="saveSuggestionEdit()">Guardar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Escáner -->
+  <div class="modal" id="scanModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Escanear código de barras" data-modal="scanModal">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-codigo-barras"/></svg> Escanear código</div>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="scan-body">
+        <div id="scanPreviewWrap" class="scan-preview hidden">
+          <video id="scanVideo" playsinline muted></video>
+          <div class="scan-frame" aria-hidden="true"></div>
+        </div>
+        <p class="cleanup-info scan-status" id="scanStatus"></p>
+        <div id="scanManual" class="u-stack hidden">
+          <div class="scan-code-info" id="scanCodeInfo"></div>
+          <div>
+            <label class="u-block-label" for="scanCode">Código de barras</label>
+            <input type="text" id="scanCode" inputmode="numeric" autocomplete="off" placeholder="Sin código">
+          </div>
+          <div>
+            <label class="u-block-label" for="scanName">Nombre del producto</label>
+            <input type="text" id="scanName" autocomplete="off" placeholder="Ej. Leche entera">
+          </div>
+          <div class="u-row-md">
+            <div class="u-flex-1">
+              <label class="u-block-label" for="scanPrice">Precio</label>
+              <input type="text" id="scanPrice" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+            <div class="u-flex-1">
+              <label class="u-block-label" for="scanCategory">Categoría</label>
+              <select id="scanCategory">
+                <option value="alimentos">Alimentos</option>
+                <option value="bebidas">Bebidas</option>
+                <option value="limpieza">Limpieza</option>
+                <option value="otros">Otros</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary w-full" type="button" onclick="confirmScanManual()">Añadir a la lista</button>
+        </div>
+        <button class="btn btn-secondary w-full" type="button" id="scanFallbackBtn" onclick="scanManualFallback()">Escribir a mano</button>
       </div>
     </div>
   </div>
