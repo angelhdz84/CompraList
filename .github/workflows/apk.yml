@@ -25,8 +25,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# contents: write hace falta para crear/actualizar la release fija apk-latest
+# donde se publica el APK que descarga el QR. El resto de permisos no se tocan.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -36,6 +38,10 @@ env:
   CAPACITOR_VERSION: '7.4.3'
   APP_ID: 'com.compralist.app'
   APP_NAME: 'CompraLIST'
+  # Release y asset fijos: la URL de descarga no cambia entre builds.
+  # URL: https://github.com/angelhdz84/CompraList/releases/download/apk-latest/CompraLIST.apk
+  RELEASE_TAG: 'apk-latest'
+  APK_ASSET: 'CompraLIST.apk'
 
 jobs:
   apk:
@@ -169,6 +175,20 @@ jobs:
           sed -i "s/namespace \".*\"/namespace \"$APP_ID\"/" android/app/build.gradle
           grep -E 'applicationId|namespace' android/app/build.gradle
 
+      - name: Declarar camara del sistema y fijar version
+        run: |
+          set -euo pipefail
+          # Android 11+ oculta las apps de camara a resolveActivity() si el
+          # manifiesto no declara <queries>. Capacitor cae entonces a la
+          # galeria. El parche lo evita y es idempotente.
+          node tools/patch-android-manifest.mjs android/app/src/main/AndroidManifest.xml
+          # package.json es la unica fuente de versionName/versionCode.
+          node tools/set-android-version.mjs android/app/build.gradle package.json
+          echo "--- camara en el manifiesto ---"
+          grep -nF 'android.media.action.IMAGE_CAPTURE' android/app/src/main/AndroidManifest.xml
+          echo "--- version en build.gradle ---"
+          grep -nE 'versionCode|versionName' android/app/build.gradle
+
       - name: Firmar con el keystore de Secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -284,6 +304,27 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           echo "APK firmado correctamente"
 
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | head -n1)
+          if [ -z "$AAPT2" ]; then
+            echo "::error::No se encontro aapt2; no se puede comprobar el manifiesto"
+            exit 1
+          fi
+
+          echo "--- camara declarada en el APK ---"
+          "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifiesto.txt
+          grep -F 'android.media.action.IMAGE_CAPTURE' /tmp/manifiesto.txt
+          echo "consulta IMAGE_CAPTURE presente"
+
+          echo "--- version del APK ---"
+          VERSION_NAME_GRADLE=$(grep -oE 'versionName "[^"]+"' android/app/build.gradle | head -n1 | cut -d'"' -f2)
+          VERSION_CODE_GRADLE=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | head -n1 | awk '{print $2}')
+          echo "Gradle: versionName=$VERSION_NAME_GRADLE versionCode=$VERSION_CODE_GRADLE"
+          test "$VERSION_NAME_GRADLE" = "$(node -p "require('./package.json').version")"
+          "$AAPT2" dump badging "$APK" > /tmp/badging.txt
+          grep -F "versionCode='$VERSION_CODE_GRADLE'" /tmp/badging.txt
+          grep -F "versionName='$VERSION_NAME_GRADLE'" /tmp/badging.txt
+          echo "version del APK coincide con package.json"
+
       - uses: actions/upload-artifact@v7
         with:
           name: compralist-apk
@@ -291,9 +332,54 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publicar APK en la descarga fija
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n1)
+          cp "$APK" "/tmp/$APK_ASSET"
+
+          # Una sola release fija que se reutiliza en cada build. El asset se
+          # reemplaza con --clobber, asi que la URL de descarga no cambia y el
+          # QR generado una vez sigue siendo valido.
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --target "$GITHUB_SHA" \
+              --title "CompraLIST APK" \
+              --notes "APK firmado de CompraLIST. El asset $APK_ASSET se reemplaza en cada build de main; esta URL de descarga no cambia."
+          fi
+
+          gh release upload "$RELEASE_TAG" "/tmp/$APK_ASSET" --clobber
+
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$APK_ASSET"
+          echo "Descarga fija: $URL"
+          # La URL publica tiene que servir exactamente el APK recien subido.
+          descargado=0
+          for intento in 1 2 3 4 5; do
+            if curl -fsSL "$URL" -o /tmp/descargado.apk; then
+              descargado=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$descargado" -ne 1 ]; then
+            echo "::error::La URL fija no devolvio el APK: $URL"
+            exit 1
+          fi
+          cmp "$APK" /tmp/descargado.apk
+          echo "URL fija verificada"
+
       - name: Resumen
         run: |
-          echo "### APK listo" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Descárgalo del artefacto **compralist-apk** de esta run." >> "$GITHUB_STEP_SUMMARY"
-          echo "Pásalo al móvil y ábrelo. Android pedirá permitir origenes desconocidos una vez." >> "$GITHUB_STEP_SUMMARY"
+          VERSION=$(node -p "require('./package.json').version")
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$APK_ASSET"
+          {
+            echo "### APK listo"
+            echo ""
+            echo "- Version: **$VERSION**"
+            echo "- Descarga fija (QR en \`qr-apk.png\`): $URL"
+            echo "- Artefacto de esta run: **compralist-apk**"
+            echo ""
+            echo "Pásalo al móvil y ábrelo. Android pedirá permitir origenes desconocidos una vez."
+          } >> "$GITHUB_STEP_SUMMARY"

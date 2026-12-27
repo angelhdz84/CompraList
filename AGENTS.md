@@ -406,7 +406,7 @@ Keys are prefixed `compralist_`. Per-list keys embed the date: `compralist_<YYYY
 ## APK de Android (GitHub Actions + Capacitor)
 
 El repo es **solo la web**. El APK se compila entero en `.github/workflows/apk.yml`, en el runner de GitHub:
-en la PC solo hacen falta `git` y `gh`. `package.json` **no se toca** (Capacitor se invoca con `npx -y`) y
+en la PC solo hacen falta `git` y `gh`. `package.json` **solo se toca para la version** (Capacitor se invoca con `npx -y`) y
 `android/`, `www/` y `capacitor.config.json` están en `.gitignore`.
 
 - **El APK lleva la app dentro** y la sirve desde `https://localhost`, así que funciona sin conexión. Es la
@@ -429,6 +429,26 @@ en la PC solo hacen falta `git` y `gh`. `package.json` **no se toca** (Capacitor
   `node_modules`, `tests/` y `tools/` dentro del APK.
 - El build verifica la firma con `apksigner` antes de publicar el artefacto, y hay una comprobación previa con
   `keytool -importkeystore` que lee la clave privada (keytool exige contraseñas de 6+ caracteres).
+
+### Camara, version y descarga fija
+
+- **Tomar foto abre la camara del sistema, no la galeria.** En Android 11+ la visibilidad de paquetes oculta las apps
+  de camara a `resolveActivity()`. `BridgeWebChromeClient` de Capacitor 7.4.3 resuelve `MediaStore.ACTION_IMAGE_CAPTURE`
+  antes de lanzar la camara; si devuelve `null`, cae a `showFilePicker()` y abre la galeria. La plantilla no declara
+  `<queries>`, asi que el workflow ejecuta `tools/patch-android-manifest.mjs` antes de compilar y verifica con
+  `aapt2 dump xmltree` que `android.media.action.IMAGE_CAPTURE` quedo dentro del APK. **No se anade permiso CAMERA**:
+  Capacitor lanza la captura sin pedir permiso si la app no declara ese permiso, y declararlo obligaria a pedirlo en
+  runtime. El plugin oficial `@capacitor/camera` declara el mismo `<queries>`.
+- **Version unica en `package.json`.** El workflow ejecuta `tools/set-android-version.mjs` antes de compilar:
+  `versionName` sale tal cual de `package.json` y `versionCode = mayor*10000 + menor*100 + parche`
+  (2.1.0 -> 20100). El APK verifica ambos con `aapt2 dump badging`. Para publicar un cambio, sube la version en
+  `package.json` (y `package-lock.json`, que la copia dos veces). `package.json` sigue sin dependencias de runtime;
+  solo se toca su `version` y el tooling de tests/iconos.
+- **Descarga fija con QR.** Cada build de `main` reemplaza con `gh release upload --clobber` el asset `CompraLIST.apk`
+  de la release fija `apk-latest` (permiso `contents: write`). La URL no cambia:
+  `https://github.com/angelhdz84/CompraList/releases/download/apk-latest/CompraLIST.apk`.
+  `qr-apk.png` en la raiz codifica esa URL; se genera una vez y **no** se regenera ni se copia a `www/`, asi que no
+  entra en el APK. El workflow descarga la URL publica y compara con `cmp` el APK subido antes de dar el build por bueno.
 
 ### Secrets del repo (los 4, no se pueden volver a leer)
 
