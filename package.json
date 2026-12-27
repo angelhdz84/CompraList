@@ -1,6 +1,6 @@
 {
   "name": "compralist-pro",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "CompraLIST Pro - app de listas de compras (estatica, sin build). Node solo se usa para los tests y para generar los iconos.",
   "type": "module",

@@ -618,6 +618,28 @@
             <option value="otros">Otros</option>
           </select>
         </div>
+        <div class="u-stack">
+          <label class="u-block-label">Foto de referencia</label>
+          <input type="file" id="editPhotoInput" class="photo-input" accept="image/*" capture="environment" onchange="handleEditPhotoSelected(event)">
+          <div class="photo-compare" id="editPhotoCompare">
+            <figure class="photo-card hidden" id="editPhotoCurrentWrap">
+              <figcaption id="editPhotoCurrentCaption">Foto actual</figcaption>
+              <div class="photo-preview"><img id="editPhotoCurrentImg" alt="Foto actual del producto"></div>
+            </figure>
+            <figure class="photo-card hidden" id="editPhotoNewWrap">
+              <figcaption>Nueva foto</figcaption>
+              <div class="photo-preview"><img id="editPhotoNewImg" alt="Nueva foto del producto"></div>
+            </figure>
+          </div>
+          <p class="cleanup-info" id="editPhotoHint">Sin foto. Toma una si quieres guardar una referencia.</p>
+          <div class="u-row-md">
+            <label class="btn btn-secondary w-full photo-pick" for="editPhotoInput">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span id="editPhotoPickLabel">Tomar foto</span>
+            </label>
+            <button class="btn btn-secondary w-full hidden" type="button" id="editPhotoRemoveBtn" onclick="removeEditPhoto()">Quitar foto</button>
+          </div>
+        </div>
         <div class="u-row-top">
           <button class="btn btn-secondary w-full" type="button" onclick="closeModal()">Cancelar</button>
           <button class="btn btn-primary w-full" type="button" onclick="saveEdit()">Guardar cambios</button>
@@ -777,10 +799,17 @@
           <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
           <span id="photoPickLabel">Tomar foto</span>
         </label>
-        <div id="photoPreviewWrap" class="photo-preview hidden">
-          <img id="photoPreview" alt="Foto del producto seleccionada">
+        <div class="photo-compare" id="photoCompare">
+          <figure class="photo-card hidden" id="photoRefWrap">
+            <figcaption>Referencia guardada</figcaption>
+            <div class="photo-preview"><img id="photoRefImg" alt="Referencia guardada del producto"></div>
+          </figure>
+          <figure class="photo-card hidden" id="photoPreviewWrap">
+            <figcaption>Nueva foto</figcaption>
+            <div class="photo-preview"><img id="photoPreview" alt="Foto del producto seleccionada"></div>
+          </figure>
         </div>
-        <p class="cleanup-info" id="photoHint">Haz una foto y escribe abajo el nombre y el precio. La foto no se guarda.</p>
+        <p class="cleanup-info" id="photoHint">Haz una foto y escribe abajo el nombre y el precio. La foto se guarda como referencia del producto.</p>
         <div>
           <label class="u-block-label" for="photoName">Nombre del producto</label>
           <input type="text" id="photoName" autocomplete="off" placeholder="Ej. Leche entera">
@@ -801,6 +830,22 @@
           </div>
         </div>
         <button class="btn btn-primary w-full" type="button" onclick="confirmPhotoProduct()">Añadir a la lista</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Visor de foto -->
+  <div class="modal" id="photoViewerModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Foto del producto" data-modal="photoViewerModal">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> <span id="photoViewerTitle">Foto</span></div>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="u-stack">
+        <div class="photo-viewer-wrap">
+          <img id="photoViewerImg" alt="Foto del producto">
+        </div>
+        <p class="cleanup-info" id="photoViewerCaption"></p>
       </div>
     </div>
   </div>

@@ -79,13 +79,15 @@ function normalizeProduct(p) {
   const name = String(p.name == null ? '' : p.name).trim();
   if (!name) return null;
   const id = Number(p.id);
+  const photoId = p.photoId == null ? '' : String(p.photoId).trim();
   return {
     id: Number.isFinite(id) && id > 0 ? id : Date.now() + Math.floor(Math.random() * 1000),
     name: name.slice(0, 120),
     price: parseMoney(p.price),
     quantity: parseQty(p.quantity),
     category: normalizeCategory(p.category),
-    bought: Boolean(p.bought)
+    bought: Boolean(p.bought),
+    photoId: photoId ? photoId.slice(0, 80) : null
   };
 }
 
@@ -429,6 +431,8 @@ window.onload = () => {
   }
 
   setupProductInput();
+  setupPhotoInputs();
+  photosReady = initPhotos();
   document.addEventListener('click', handleGlobalClick);
 
   registerServiceWorker();
@@ -1410,20 +1414,32 @@ function saveConfig() {
  * Crea, guarda y pinta un producto nuevo. Devuelve el producto creado.
  * No muestra toasts: cada flujo decide su mensaje y llama a checkBudgetAlerts().
  */
-function createProduct(name, price, category) {
+function createProduct(name, price, category, photoId = null) {
+  const cleanName = String(name || '').trim().slice(0, 120);
   const product = {
     id: nextId(),
-    name: String(name || '').trim().slice(0, 120),
+    name: cleanName,
     price: parseMoney(price),
     quantity: 1,
     category: normalizeCategory(category),
-    bought: false
+    bought: false,
+    photoId: photoId || peekPhotoRef(cleanName)
   };
   state.products.unshift(product);
   addToSuggestions(product);
   suggestionsExpanded = false;
   saveData();
   if (navigator.vibrate) navigator.vibrate(40);
+  // Si las referencias aun estaban cargando, heredar la foto en cuanto lleguen.
+  if (!product.photoId) {
+    photosReady.then(() => {
+      if (product.photoId || !state.products.includes(product)) return;
+      const ref = peekPhotoRef(product.name);
+      if (!ref) return;
+      product.photoId = ref;
+      saveData();
+    });
+  }
   return product;
 }
 
@@ -1505,10 +1521,15 @@ function openEdit(id) {
   document.getElementById('editQty').value = product.quantity;
   document.getElementById('editCategory').value = categories[product.category] ? product.category : 'otros';
   
+  resetEditPhotoForm();
+  const refId = peekPhotoRef(product.name);
+  editPhotoState.existingId = product.photoId || refId || null;
+  editPhotoState.existingFromRef = !product.photoId && !!refId;
+  refreshEditPhotoPreview(product);
   document.getElementById('editModal').classList.add('active');
 }
 
-function saveEdit() {
+async function saveEdit() {
   const id = parseInt(document.getElementById('editId').value);
   const product = state.products.find(p => p.id === id);
   if (!product) return;
@@ -1530,15 +1551,48 @@ function saveEdit() {
   }
 
   const selectedCat = document.getElementById('editCategory').value;
+  const previousName = product.name;
+  const previousPhotoId = product.photoId || null;
+  const previousRef = peekPhotoRef(name);
+  let newPhotoId = null;
+
+  try {
+    if (editPhotoState.processPromise) await editPhotoState.processPromise;
+    if (editPhotoState.newData) {
+      newPhotoId = await savePhotoRecord(editPhotoState.newData);
+      product.photoId = newPhotoId;
+      await setPhotoReference(name, newPhotoId);
+    } else if (editPhotoState.remove) {
+      product.photoId = null;
+      await removePhotoReference(name);
+      if (normalizePhotoName(previousName) !== normalizePhotoName(name)) {
+        await removePhotoReference(previousName);
+      }
+    } else if (!product.photoId) {
+      const ref = peekPhotoRef(name);
+      if (ref) product.photoId = ref;
+    } else if (normalizePhotoName(previousName) !== normalizePhotoName(name)) {
+      await setPhotoReference(name, product.photoId);
+    }
+  } catch (err) {
+    console.error('No se pudo guardar la foto', err);
+    showToast(PHOTO_QUOTA_MSG, 'danger');
+    return;
+  }
+
   product.name = name;
   product.price = price;
   product.quantity = parseQty(rawQty);
   product.category = categories[selectedCat] ? selectedCat : 'otros';
-  
+
   saveData();
   closeModal();
   showToast('Producto actualizado');
   checkBudgetAlerts();
+
+  if (previousPhotoId && previousPhotoId !== product.photoId) cleanupPhotoIfUnused(previousPhotoId);
+  if (newPhotoId && previousRef && previousRef !== newPhotoId) cleanupPhotoIfUnused(previousRef);
+  if (newPhotoId) hydratePhotoThumbs();
 }
 
 /** Borra un producto con opción de deshacer (sin confirm()). */
@@ -1596,9 +1650,10 @@ function renderProductRow(product) {
   const qty = parseQty(product.quantity);
   const total = price * qty;
   const catColor = catStyleColor(cat);
+  const photoId = product.photoId ? String(product.photoId) : '';
 
   return `
-    <div class="product-card ${product.bought ? 'bought' : ''}" data-id="${product.id}">
+    <div class="product-card ${product.bought ? 'bought' : ''} ${photoId ? 'has-photo' : ''}" data-id="${product.id}">
       <div class="product-main">
         <div class="checkbox-wrapper">
           <input type="checkbox" ${product.bought ? 'checked' : ''}
@@ -1606,6 +1661,11 @@ function renderProductRow(product) {
                  aria-label="Marcar ${safeName} como comprado">
           <div class="checkbox-visual" aria-hidden="true"><svg class="icon icon-inline"><use href="#i-check"/></svg></div>
         </div>
+
+        ${photoId ? `<button class="photo-thumb hidden" type="button" data-photo-id="${escapeHtml(photoId)}"
+                onclick="openPhotoViewer(${product.id})" aria-label="Ver foto de ${safeName}">
+          <img alt="" class="hidden">
+        </button>` : ''}
 
         <div class="product-info">
           <div class="product-name">${safeName}</div>
@@ -1702,6 +1762,7 @@ function render() {
 
   list.innerHTML = html;
   updateProgress();
+  hydratePhotoThumbs();
 }
 
 function escapeHtml(text) {
@@ -2213,7 +2274,8 @@ function repeatHistory(date, event) {
     price: parseMoney(p.price),
     quantity: parseQty(p.quantity),
     category: normalizeCategory(p.category),
-    bought: false
+    bought: false,
+    photoId: p.photoId || peekPhotoRef(p.name)
   }));
   suggestionsExpanded = false;
   saveData();
@@ -2340,6 +2402,8 @@ function closeModal(e) {
       (e.target.closest && e.target.closest('.close-btn'))) {
     const photoModal = document.getElementById('photoModal');
     if (photoModal && photoModal.classList.contains('active')) resetPhotoForm();
+    const editModal = document.getElementById('editModal');
+    if (editModal && editModal.classList.contains('active')) resetEditPhotoForm();
     document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
     closeAppMenu();
     closeRowMenus();
@@ -2412,13 +2476,35 @@ function legacyCopy(text) {
 }
 
 // ========== EXPORT/IMPORT ==========
-function exportData() {
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer la foto'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function base64ToBlob(base64, type) {
+  const bin = atob(String(base64 || ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: type || 'image/jpeg' });
+}
+
+async function exportData() {
   const data = {
     exportDate: new Date().toISOString(),
     app: 'CompraLIST Pro',
-    version: 2,
+    version: 3,
     suggestions: state.suggestions,
-    lists: {}
+    lists: {},
+    photos: {},
+    refs: {}
   };
   
   // Solo claves de lista con fecha, y sin dejar que un payload roto tumbe la exportacion.
@@ -2428,6 +2514,36 @@ function exportData() {
     const parsed = safeParse(localStorage.getItem(key), null);
     if (parsed) data.lists[key] = parsed;
   });
+
+  // Las referencias por nombre tambien viajan para que los productos nuevos
+  // sigan heredando la foto despues de importar.
+  photoRefs.forEach((photoId, name) => {
+    if (name && photoId) data.refs[name] = photoId;
+  });
+
+  // Solo las fotos que usan las listas o las referencias exportadas, en base64
+  // para que el JSON siga siendo un unico archivo portable.
+  const ids = new Set();
+  Object.values(data.lists).forEach((list) => {
+    if (!list || !Array.isArray(list.products)) return;
+    list.products.forEach((p) => {
+      if (p && p.photoId) ids.add(String(p.photoId));
+    });
+  });
+  Object.values(data.refs).forEach((photoId) => {
+    if (photoId) ids.add(String(photoId));
+  });
+  for (const id of ids) {
+    const rec = await getPhotoRecord(id).catch(() => null);
+    if (!rec || !rec.blob) continue;
+    try {
+      const entry = { type: rec.type || rec.blob.type || 'image/jpeg', data: await blobToBase64(rec.blob) };
+      if (rec.thumb) entry.thumb = await blobToBase64(rec.thumb);
+      data.photos[id] = entry;
+    } catch (err) {
+      console.warn('No se pudo exportar la foto', id, err);
+    }
+  }
   
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -2440,6 +2556,36 @@ function exportData() {
   showToast('Datos exportados');
 }
 
+async function importBackupPhotos(rawPhotos) {
+  if (!rawPhotos || typeof rawPhotos !== 'object') return 0;
+  const db = await openPhotoDb();
+  if (!db) return 0;
+  let saved = 0;
+  for (const [id, value] of Object.entries(rawPhotos)) {
+    if (!id || typeof id !== 'string' || !value || typeof value !== 'object' || typeof value.data !== 'string') continue;
+    try {
+      const blob = base64ToBlob(value.data, value.type);
+      const thumb = typeof value.thumb === 'string' && value.thumb
+        ? base64ToBlob(value.thumb, value.type)
+        : blob;
+      const record = {
+        id: id.slice(0, 80),
+        blob,
+        thumb,
+        type: value.type || blob.type || 'image/jpeg',
+        size: blob.size,
+        createdAt: Date.now()
+      };
+      await photoDbPut(PHOTO_STORE, record);
+      photoRecords.set(record.id, record);
+      saved++;
+    } catch (err) {
+      console.warn('No se pudo importar la foto', id, err);
+    }
+  }
+  return saved;
+}
+
 function importData() {
   const input = document.createElement('input');
   input.type = 'file';
@@ -2448,7 +2594,7 @@ function importData() {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const data = safeParse(event.target.result, null);
       if (!data || typeof data !== 'object') {
         showToast('El archivo no es un JSON válido', 'danger');
@@ -2463,26 +2609,52 @@ function importData() {
         state.suggestions = normalizeSuggestions(data.suggestions);
         saveSuggestions();
       }
+
+      let photosSaved = 0;
+      if (data.photos && typeof data.photos === 'object') {
+        try {
+          photosSaved = await importBackupPhotos(data.photos);
+        } catch (err) {
+          console.warn('No se pudieron importar las fotos', err);
+        }
+      }
+
+      if (data.refs && typeof data.refs === 'object') {
+        const importedPhotos = data.photos && typeof data.photos === 'object' ? data.photos : {};
+        for (const [refName, refPhotoId] of Object.entries(data.refs)) {
+          if (typeof refName !== 'string' || typeof refPhotoId !== 'string') continue;
+          if (!importedPhotos[refPhotoId] && !photoRecords.has(refPhotoId)) continue;
+          await setPhotoReference(refName, refPhotoId).catch(() => {});
+        }
+      }
       
       let count = 0;
       if (data.lists && typeof data.lists === 'object') {
-        Object.entries(data.lists).forEach(([key, value]) => {
+        for (const [key, value] of Object.entries(data.lists)) {
           // Solo se aceptan claves con fecha valida: un backup manipulado no debe
           // poder sembrar preferences (por ejemplo compralist_dark).
           const match = key.match(LIST_KEY_RE);
-          if (!match || !isValidDate(match[1])) return;
-          if (!value || typeof value !== 'object') return;
+          if (!match || !isValidDate(match[1])) continue;
+          if (!value || typeof value !== 'object') continue;
+          const products = normalizeProducts(value.products);
           const normalized = {
-            products: normalizeProducts(value.products),
+            products,
             budget: parseMoney(value.budget),
             budgets: normalizeBudgets(value.budgets),
             date: match[1]
           };
           localStorage.setItem(key, JSON.stringify(normalized));
+          // Restaurar la referencia por nombre para que los productos nuevos la hereden.
+          for (const product of products) {
+            if (product.photoId) {
+              await setPhotoReference(product.name, product.photoId).catch(() => {});
+            }
+          }
           count++;
-        });
+        }
       }
       loadData();
+      if (photosSaved > 0) hydratePhotoThumbs();
       showToast(count > 0 ? `${count} lista(s) importada(s)` : 'No había listas válidas en el archivo', count > 0 ? 'success' : 'warning');
     };
     reader.readAsText(file);
@@ -2685,27 +2857,394 @@ function setupProductInput() {
 }
 
 // ========== AÑADIR CON FOTO ==========
-let photoObjectUrl = null;
+// ========== FOTOS DE REFERENCIA (IndexedDB) ==========
+// Las fotos viven en IndexedDB. El producto solo guarda `photoId` en el JSON de
+// localStorage; la referencia por nombre normalizado permite heredar la foto y
+// comparar la version anterior con una nueva captura.
+const PHOTO_DB_NAME = 'compralist_photos';
+const PHOTO_DB_VERSION = 1;
+const PHOTO_STORE = 'photos';
+const PHOTO_REFS = 'refs';
+const PHOTO_MAX_DIM = 1600;
+const PHOTO_THUMB_DIM = 160;
+const PHOTO_QUOTA_MSG = 'No se pudo guardar la foto: revisa el espacio del dispositivo';
 
-/** Revoca la URL temporal de la foto y deja el preview listo para otra captura. */
+let photoDbPromise = null;
+let photosReady = Promise.resolve();
+const photoRecords = new Map();
+const photoThumbUrls = new Map();
+const photoBlobUrls = new Map();
+const photoRefs = new Map();
+
+let photoObjectUrl = null;
+let photoNewData = null;
+let photoProcessPromise = null;
+let photoRefId = null;
+let editPhotoState = {
+  newData: null,
+  remove: false,
+  processPromise: null,
+  existingId: null,
+  existingFromRef: false,
+  newUrl: null
+};
+
+function openPhotoDb() {
+  if (photoDbPromise) return photoDbPromise;
+  photoDbPromise = new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB no disponible'));
+      return;
+    }
+    const req = indexedDB.open(PHOTO_DB_NAME, PHOTO_DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(PHOTO_STORE)) db.createObjectStore(PHOTO_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(PHOTO_REFS)) db.createObjectStore(PHOTO_REFS, { keyPath: 'name' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB error'));
+    req.onblocked = () => reject(new Error('IndexedDB bloqueada'));
+  }).catch((err) => {
+    console.warn('IndexedDB no disponible para fotos:', err);
+    return null;
+  });
+  return photoDbPromise;
+}
+
+function photoTx(store, mode, fn) {
+  return openPhotoDb().then((db) => new Promise((resolve, reject) => {
+    if (!db) { resolve(null); return; }
+    try {
+      const tx = db.transaction(store, mode);
+      const req = fn(tx.objectStore(store));
+      tx.oncomplete = () => resolve(req ? req.result : undefined);
+      tx.onerror = () => reject(tx.error || new Error('Error de IndexedDB'));
+      tx.onabort = () => reject(tx.error || new Error('Transaccion de IndexedDB abortada'));
+    } catch (err) {
+      reject(err);
+    }
+  }));
+}
+
+function photoDbGet(store, key) {
+  return photoTx(store, 'readonly', (s) => s.get(key));
+}
+
+function photoDbGetAll(store) {
+  return photoTx(store, 'readonly', (s) => s.getAll());
+}
+
+function photoDbPut(store, value) {
+  return photoTx(store, 'readwrite', (s) => s.put(value));
+}
+
+function photoDbDelete(store, key) {
+  return photoTx(store, 'readwrite', (s) => s.delete(key));
+}
+
+function normalizePhotoName(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function peekPhotoRef(name) {
+  const key = normalizePhotoName(name);
+  return key ? (photoRefs.get(key) || null) : null;
+}
+
+async function setPhotoReference(name, photoId) {
+  const key = normalizePhotoName(name);
+  if (!key || !photoId) return;
+  photoRefs.set(key, photoId);
+  try {
+    await photoDbPut(PHOTO_REFS, { name: key, photoId, updatedAt: Date.now() });
+  } catch (err) {
+    console.warn('No se pudo guardar la referencia de foto', err);
+  }
+}
+
+async function removePhotoReference(name) {
+  const key = normalizePhotoName(name);
+  if (!key) return;
+  const previous = photoRefs.get(key) || null;
+  photoRefs.delete(key);
+  try {
+    await photoDbDelete(PHOTO_REFS, key);
+  } catch (err) {
+    console.warn('No se pudo quitar la referencia de foto', err);
+  }
+  if (previous) cleanupPhotoIfUnused(previous);
+}
+
+async function cleanupPhotoIfUnused(photoId) {
+  if (!photoId) return;
+  if ([...photoRefs.values()].includes(photoId)) return;
+  for (const key of Object.keys(localStorage)) {
+    if (!LIST_KEY_RE.test(key)) continue;
+    const data = safeParse(localStorage.getItem(key), null);
+    if (data && Array.isArray(data.products) && data.products.some((p) => p && p.photoId === photoId)) return;
+  }
+  revokePhotoUrls(photoId);
+  try {
+    await photoDbDelete(PHOTO_STORE, photoId);
+  } catch (err) {
+    console.warn('No se pudo borrar la foto', err);
+  }
+}
+
+function revokePhotoUrls(photoId) {
+  if (photoThumbUrls.has(photoId)) {
+    URL.revokeObjectURL(photoThumbUrls.get(photoId));
+    photoThumbUrls.delete(photoId);
+  }
+  if (photoBlobUrls.has(photoId)) {
+    URL.revokeObjectURL(photoBlobUrls.get(photoId));
+    photoBlobUrls.delete(photoId);
+  }
+  photoRecords.delete(photoId);
+}
+
+async function initPhotos() {
+  const db = await openPhotoDb();
+  if (!db) return;
+  try {
+    const refs = await photoDbGetAll(PHOTO_REFS);
+    (refs || []).forEach((ref) => {
+      if (ref && ref.name && ref.photoId) photoRefs.set(ref.name, ref.photoId);
+    });
+  } catch (err) {
+    console.warn('No se pudieron cargar las referencias de foto', err);
+  }
+  hydratePhotoThumbs();
+}
+
+function loadPhotoImage(file) {
+  return new Promise((resolve, reject) => {
+    const fallback = () => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Imagen no valida')); };
+      img.src = url;
+    };
+    if (typeof createImageBitmap === 'function') {
+      createImageBitmap(file).then(resolve).catch(fallback);
+    } else {
+      fallback();
+    }
+  });
+}
+
+function drawPhotoCanvas(source, sw, sh, maxDim) {
+  const scale = Math.min(1, maxDim / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * scale));
+  const h = Math.max(1, Math.round(sh * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(source, 0, 0, w, h);
+  return canvas;
+}
+
+function canvasToBlob(canvas, quality) {
+  return new Promise((resolve, reject) => {
+    if (!canvas.toBlob) {
+      reject(new Error('Canvas no disponible'));
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('No se pudo convertir la foto'));
+    }, 'image/jpeg', quality);
+  });
+}
+
+async function processPhotoFile(file) {
+  const source = await loadPhotoImage(file);
+  const sw = source.width || source.naturalWidth || 0;
+  const sh = source.height || source.naturalHeight || 0;
+  if (!sw || !sh) throw new Error('Imagen sin dimensiones');
+  const fullCanvas = drawPhotoCanvas(source, sw, sh, Math.min(PHOTO_MAX_DIM, Math.max(sw, sh)));
+  const thumbCanvas = drawPhotoCanvas(source, sw, sh, Math.min(PHOTO_THUMB_DIM, Math.max(sw, sh)));
+  const blob = await canvasToBlob(fullCanvas, 0.82);
+  const thumb = await canvasToBlob(thumbCanvas, 0.72);
+  if (typeof source.close === 'function') source.close();
+  return {
+    blob,
+    thumb,
+    type: blob.type || 'image/jpeg',
+    size: blob.size,
+    width: fullCanvas.width,
+    height: fullCanvas.height
+  };
+}
+
+async function savePhotoRecord(processed) {
+  const db = await openPhotoDb();
+  if (!db) throw new Error('IndexedDB no disponible');
+  const id = 'ph_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  const record = {
+    id,
+    blob: processed.blob,
+    thumb: processed.thumb,
+    type: processed.type || 'image/jpeg',
+    size: processed.size || processed.blob.size,
+    createdAt: Date.now()
+  };
+  await photoDbPut(PHOTO_STORE, record);
+  photoRecords.set(id, record);
+  return id;
+}
+
+async function getPhotoRecord(id) {
+  if (!id) return null;
+  if (photoRecords.has(id)) return photoRecords.get(id);
+  const record = await photoDbGet(PHOTO_STORE, id);
+  if (record) photoRecords.set(id, record);
+  return record || null;
+}
+
+async function getPhotoThumbUrl(id) {
+  if (photoThumbUrls.has(id)) return photoThumbUrls.get(id);
+  const record = await getPhotoRecord(id);
+  if (!record || !record.thumb) return null;
+  const url = URL.createObjectURL(record.thumb);
+  photoThumbUrls.set(id, url);
+  return url;
+}
+
+async function getPhotoBlobUrl(id) {
+  if (photoBlobUrls.has(id)) return photoBlobUrls.get(id);
+  const record = await getPhotoRecord(id);
+  if (!record || !record.blob) return null;
+  const url = URL.createObjectURL(record.blob);
+  photoBlobUrls.set(id, url);
+  return url;
+}
+
+async function hydratePhotoThumbs() {
+  const els = Array.from(document.querySelectorAll('.photo-thumb[data-photo-id]'));
+  for (const el of els) {
+    const id = el.dataset.photoId;
+    const url = await getPhotoThumbUrl(id).catch(() => null);
+    if (!el.isConnected) continue;
+    if (!url) {
+      el.classList.add('hidden');
+      continue;
+    }
+    const img = el.querySelector('img');
+    if (img) {
+      img.src = url;
+      img.classList.remove('hidden');
+    }
+    el.classList.remove('hidden');
+  }
+}
+
+async function openPhotoViewer(productId) {
+  const product = state.products.find((p) => p.id === productId);
+  if (!product || !product.photoId) return;
+  const url = await getPhotoBlobUrl(product.photoId).catch(() => null);
+  if (!url) {
+    showToast('La foto ya no está disponible', 'warning');
+    return;
+  }
+  const img = document.getElementById('photoViewerImg');
+  if (img) {
+    img.src = url;
+    img.alt = `Foto de ${product.name}`;
+  }
+  const title = document.getElementById('photoViewerTitle');
+  if (title) title.textContent = product.name;
+  const caption = document.getElementById('photoViewerCaption');
+  if (caption) {
+    caption.textContent = `Referencia guardada · ${parseQty(product.quantity)} × $${parseMoney(product.price).toFixed(2)}`;
+  }
+  document.getElementById('photoViewerModal').classList.add('active');
+}
+
+// ========== AÑADIR CON FOTO ==========
+function setupPhotoInputs() {
+  const nameInput = document.getElementById('photoName');
+  if (nameInput) nameInput.addEventListener('input', refreshPhotoReference);
+}
+
+function updatePhotoHint() {
+  const hint = document.getElementById('photoHint');
+  if (!hint) return;
+  if (photoNewData && photoRefId) {
+    hint.textContent = 'Compara la referencia guardada con la nueva foto y pulsa Añadir para actualizarla.';
+  } else if (photoNewData) {
+    hint.textContent = 'Foto lista. Escribe el nombre y el precio; se guardará como referencia.';
+  } else if (photoRefId) {
+    hint.textContent = 'Este producto ya tiene foto guardada. Toma otra para compararla o añade sin cambiar.';
+  } else {
+    hint.textContent = 'Haz una foto y escribe abajo el nombre y el precio. La foto se guarda como referencia del producto.';
+  }
+}
+
+/** Revoca la URL temporal de la foto nueva y deja el preview listo para otra captura. */
 function clearPhotoPreview() {
   if (photoObjectUrl) {
     URL.revokeObjectURL(photoObjectUrl);
     photoObjectUrl = null;
   }
+  photoNewData = null;
+  photoProcessPromise = null;
   const img = document.getElementById('photoPreview');
   if (img) img.removeAttribute('src');
   const wrap = document.getElementById('photoPreviewWrap');
   if (wrap) wrap.classList.add('hidden');
   const label = document.getElementById('photoPickLabel');
   if (label) label.textContent = 'Tomar foto';
-  const hint = document.getElementById('photoHint');
-  if (hint) hint.textContent = 'Haz una foto y escribe abajo el nombre y el precio. La foto no se guarda.';
+  updatePhotoHint();
+}
+
+function clearPhotoReferencePreview() {
+  photoRefId = null;
+  const img = document.getElementById('photoRefImg');
+  if (img) img.removeAttribute('src');
+  const wrap = document.getElementById('photoRefWrap');
+  if (wrap) wrap.classList.add('hidden');
+}
+
+async function refreshPhotoReference() {
+  const nameEl = document.getElementById('photoName');
+  if (!nameEl) return;
+  const refId = peekPhotoRef(nameEl.value);
+  if (!refId) {
+    clearPhotoReferencePreview();
+    updatePhotoHint();
+    return;
+  }
+  const url = await getPhotoBlobUrl(refId).catch(() => null);
+  if (peekPhotoRef(nameEl.value) !== refId) return;
+  if (!url) {
+    clearPhotoReferencePreview();
+    updatePhotoHint();
+    return;
+  }
+  photoRefId = refId;
+  const img = document.getElementById('photoRefImg');
+  if (img) img.src = url;
+  const wrap = document.getElementById('photoRefWrap');
+  if (wrap) wrap.classList.remove('hidden');
+  updatePhotoHint();
 }
 
 /** Deja el modal como recién abierto: sin foto, campos vacíos y categoría por defecto. */
 function resetPhotoForm() {
   clearPhotoPreview();
+  clearPhotoReferencePreview();
+  updatePhotoHint();
   ['photoName', 'photoPrice'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -2723,30 +3262,46 @@ function openPhotoModal() {
   if (modal) modal.classList.add('active');
 }
 
-/** Muestra la miniatura de la foto; los datos se escriben a mano y nunca se persiste la imagen. */
+/** Procesa la captura, muestra la miniatura y prepara la comparación con la referencia. */
 function handlePhotoSelected(event) {
-  const file = event.target && event.target.files && event.target.files[0];
+  const input = event.target;
+  const file = input && input.files && input.files[0];
   if (!file) return;
   if (file.type && !file.type.startsWith('image/')) {
     showToast('Selecciona una imagen', 'warning');
-    event.target.value = '';
+    input.value = '';
     return;
   }
   clearPhotoPreview();
-  photoObjectUrl = URL.createObjectURL(file);
-  const img = document.getElementById('photoPreview');
-  if (img) img.src = photoObjectUrl;
-  const wrap = document.getElementById('photoPreviewWrap');
-  if (wrap) wrap.classList.remove('hidden');
   const label = document.getElementById('photoPickLabel');
-  if (label) label.textContent = 'Cambiar foto';
+  if (label) label.textContent = 'Procesando foto…';
   const hint = document.getElementById('photoHint');
-  if (hint) hint.textContent = 'Foto lista. Escribe el nombre y el precio; la foto no se guarda.';
-  const name = document.getElementById('photoName');
-  if (name) name.focus();
+  if (hint) hint.textContent = 'Procesando foto…';
+  photoProcessPromise = processPhotoFile(file).then((processed) => {
+    photoNewData = processed;
+    if (photoObjectUrl) URL.revokeObjectURL(photoObjectUrl);
+    photoObjectUrl = URL.createObjectURL(processed.blob);
+    const img = document.getElementById('photoPreview');
+    if (img) img.src = photoObjectUrl;
+    const wrap = document.getElementById('photoPreviewWrap');
+    if (wrap) wrap.classList.remove('hidden');
+    const lbl = document.getElementById('photoPickLabel');
+    if (lbl) lbl.textContent = 'Cambiar foto';
+    updatePhotoHint();
+    if (input) input.value = '';
+    const name = document.getElementById('photoName');
+    if (name) name.focus();
+  }).catch((err) => {
+    console.error('No se pudo procesar la foto', err);
+    const lbl = document.getElementById('photoPickLabel');
+    if (lbl) lbl.textContent = 'Tomar foto';
+    showToast('No se pudo leer la foto', 'warning');
+    if (input) input.value = '';
+    updatePhotoHint();
+  });
 }
 
-function confirmPhotoProduct() {
+async function confirmPhotoProduct() {
   const nameEl = document.getElementById('photoName');
   const priceEl = document.getElementById('photoPrice');
   const catEl = document.getElementById('photoCategory');
@@ -2759,8 +3314,29 @@ function confirmPhotoProduct() {
     nameEl.focus();
     return;
   }
-  createProduct(name, price, category);
+
+  const previousRef = peekPhotoRef(name);
+  let photoId = null;
+  try {
+    if (photoProcessPromise) await photoProcessPromise;
+    if (photoNewData) {
+      photoId = await savePhotoRecord(photoNewData);
+      await setPhotoReference(name, photoId);
+    } else {
+      photoId = previousRef;
+    }
+  } catch (err) {
+    console.error('No se pudo guardar la foto', err);
+    showToast(PHOTO_QUOTA_MSG, 'danger');
+    return;
+  }
+
+  const savedNewPhoto = !!photoNewData;
+  createProduct(name, price, category, photoId);
   closeModal();
+  if (savedNewPhoto && previousRef && previousRef !== photoId) {
+    cleanupPhotoIfUnused(previousRef).catch(() => {});
+  }
   if (String(rawPrice).trim() !== '' && price === 0) {
     showToast('Precio no válido, se guardó como 0', 'warning');
   } else {
@@ -2769,6 +3345,123 @@ function confirmPhotoProduct() {
   checkBudgetAlerts();
 }
 
+// ========== FOTO EN EDICION ==========
+function clearEditPhotoNew() {
+  if (editPhotoState.newUrl) {
+    URL.revokeObjectURL(editPhotoState.newUrl);
+    editPhotoState.newUrl = null;
+  }
+  editPhotoState.newData = null;
+  editPhotoState.processPromise = null;
+  const img = document.getElementById('editPhotoNewImg');
+  if (img) img.removeAttribute('src');
+  const wrap = document.getElementById('editPhotoNewWrap');
+  if (wrap) wrap.classList.add('hidden');
+}
+
+function resetEditPhotoForm() {
+  clearEditPhotoNew();
+  editPhotoState.remove = false;
+  editPhotoState.existingId = null;
+  editPhotoState.existingFromRef = false;
+  const curImg = document.getElementById('editPhotoCurrentImg');
+  if (curImg) curImg.removeAttribute('src');
+  const curWrap = document.getElementById('editPhotoCurrentWrap');
+  if (curWrap) curWrap.classList.add('hidden');
+  const input = document.getElementById('editPhotoInput');
+  if (input) input.value = '';
+  const lbl = document.getElementById('editPhotoPickLabel');
+  if (lbl) lbl.textContent = 'Tomar foto';
+  const removeBtn = document.getElementById('editPhotoRemoveBtn');
+  if (removeBtn) removeBtn.classList.add('hidden');
+  const hint = document.getElementById('editPhotoHint');
+  if (hint) hint.textContent = 'Sin foto. Toma una si quieres guardar una referencia.';
+}
+
+function updateEditPhotoUi() {
+  const hasCurrent = !!editPhotoState.existingId && !editPhotoState.remove;
+  const hasNew = !!editPhotoState.newData;
+  const lbl = document.getElementById('editPhotoPickLabel');
+  if (lbl) lbl.textContent = (hasCurrent || hasNew) ? 'Cambiar foto' : 'Tomar foto';
+  const removeBtn = document.getElementById('editPhotoRemoveBtn');
+  if (removeBtn) removeBtn.classList.toggle('hidden', !editPhotoState.existingId);
+  const curWrap = document.getElementById('editPhotoCurrentWrap');
+  if (curWrap) curWrap.classList.toggle('hidden', !hasCurrent);
+  const newWrap = document.getElementById('editPhotoNewWrap');
+  if (newWrap) newWrap.classList.toggle('hidden', !hasNew);
+  const hint = document.getElementById('editPhotoHint');
+  if (hint) {
+    if (hasCurrent && hasNew) hint.textContent = 'Compara la foto actual con la nueva antes de guardar.';
+    else if (hasNew) hint.textContent = 'Nueva foto lista para guardar.';
+    else if (hasCurrent) hint.textContent = 'Puedes cambiarla o quitarla; se aplica al guardar.';
+    else if (editPhotoState.remove) hint.textContent = 'La foto se quitará al guardar.';
+    else hint.textContent = 'Sin foto. Toma una si quieres guardar una referencia.';
+  }
+}
+
+async function refreshEditPhotoPreview(product) {
+  const id = editPhotoState.existingId;
+  if (!id) {
+    updateEditPhotoUi();
+    return;
+  }
+  const url = await getPhotoBlobUrl(id).catch(() => null);
+  if (editPhotoState.existingId !== id || editPhotoState.remove) return;
+  if (!url) {
+    editPhotoState.existingId = null;
+    updateEditPhotoUi();
+    return;
+  }
+  const img = document.getElementById('editPhotoCurrentImg');
+  if (img) {
+    img.src = url;
+    img.alt = `Foto de ${product.name}`;
+  }
+  const caption = document.getElementById('editPhotoCurrentCaption');
+  if (caption) caption.textContent = editPhotoState.existingFromRef ? 'Referencia guardada' : 'Foto actual';
+  updateEditPhotoUi();
+}
+
+function handleEditPhotoSelected(event) {
+  const input = event.target;
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) {
+    showToast('Selecciona una imagen', 'warning');
+    input.value = '';
+    return;
+  }
+  clearEditPhotoNew();
+  editPhotoState.remove = false;
+  const lbl = document.getElementById('editPhotoPickLabel');
+  if (lbl) lbl.textContent = 'Procesando foto…';
+  const hint = document.getElementById('editPhotoHint');
+  if (hint) hint.textContent = 'Procesando foto…';
+  editPhotoState.processPromise = processPhotoFile(file).then((processed) => {
+    editPhotoState.newData = processed;
+    if (editPhotoState.newUrl) URL.revokeObjectURL(editPhotoState.newUrl);
+    editPhotoState.newUrl = URL.createObjectURL(processed.blob);
+    const img = document.getElementById('editPhotoNewImg');
+    if (img) img.src = editPhotoState.newUrl;
+    if (input) input.value = '';
+    updateEditPhotoUi();
+    const nameInput = document.getElementById('editName');
+    if (nameInput) nameInput.focus();
+  }).catch((err) => {
+    console.error('No se pudo procesar la foto', err);
+    showToast('No se pudo leer la foto', 'warning');
+    if (input) input.value = '';
+    updateEditPhotoUi();
+  });
+}
+
+function removeEditPhoto() {
+  clearEditPhotoNew();
+  editPhotoState.remove = true;
+  const input = document.getElementById('editPhotoInput');
+  if (input) input.value = '';
+  updateEditPhotoUi();
+}
 
 // ========== TOAST ==========
 
