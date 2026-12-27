@@ -3,7 +3,7 @@ import { skipOnboardingFlag, bloquearFuentesRemotas } from './helpers.js';
 
 // Cubre las funciones nuevas del rediseno "la lista primero":
 // anadir con Enter, autocompletar, modo compra agrupado, repetir compra,
-// escaner manual con cache y anchos sin desborde.
+// foto con formulario manual y anchos sin desborde.
 
 test.beforeEach(async ({ page }) => {
   await bloquearFuentesRemotas(page);
@@ -96,29 +96,37 @@ test('repetir compra copia productos a hoy y se puede deshacer', async ({ page }
   await expect(cards(page)).toHaveCount(0);
 });
 
-test('escaner: sin camara pide los datos a mano y recuerda el codigo', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, 'BarcodeDetector', { value: undefined, configurable: true });
-    localStorage.removeItem('compralist_barcodes');
-  });
+test('foto: previsualiza la camara, anade a mano y no guarda la imagen', async ({ page }) => {
   await page.goto('/');
+  await page.click('#photoBtn');
+  await expect(page.locator('#photoModal')).toHaveClass(/active/);
+  await expect(page.locator('#photoPreviewWrap')).toBeHidden();
+  await expect(page.locator('#photoHint')).toContainText('no se guarda');
 
-  await page.click('#scanBtn');
-  await expect(page.locator('#scanModal')).toHaveClass(/active/);
-  await expect(page.locator('#scanManual')).toBeVisible();
-  await page.fill('#scanCode', '8412345678905');
-  await page.fill('#scanName', 'Galletas');
-  await page.fill('#scanPrice', '1.50');
-  await page.click('[onclick="confirmScanManual()"]');
-  await expect(page.locator('#scanModal')).not.toHaveClass(/active/);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z7ZkAAAAASUVORK5CYII=', 'base64');
+  await page.setInputFiles('#photoInput', { name: 'producto.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#photoPreviewWrap')).toBeVisible();
+  await expect(page.locator('#photoPreview')).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('#photoPickLabel')).toHaveText('Cambiar foto');
+  await expect(page.locator('#photoName')).toBeFocused();
+
+  await page.fill('#photoName', 'Galletas');
+  await page.fill('#photoPrice', '1,50');
+  await page.selectOption('#photoCategory', 'alimentos');
+  await page.click('[onclick="confirmPhotoProduct()"]');
+  await expect(page.locator('#photoModal')).not.toHaveClass(/active/);
   await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page).first().locator('.product-name')).toHaveText('Galletas');
+  await expect(cards(page).first().locator('.total-price')).toHaveText('$1.50');
 
-  const cache = await page.evaluate(() => JSON.parse(localStorage.getItem('compralist_barcodes')));
-  expect(cache['8412345678905'].name).toBe('Galletas');
-
-  // Segunda lectura del mismo codigo: entra directo desde la cache.
-  await page.evaluate(() => handleScannedCode('8412345678905'));
-  await expect(cards(page)).toHaveCount(2);
+  // La foto es solo temporal y no se guarda ni como codigo de barras.
+  expect(await page.evaluate(() => localStorage.getItem('compralist_barcodes'))).toBeNull();
+  await page.click('#photoBtn');
+  await expect(page.locator('#photoPreviewWrap')).toBeHidden();
+  await expect(page.locator('#photoPreview')).not.toHaveAttribute('src', /blob:/);
+  await expect(page.locator('#photoName')).toHaveValue('');
+  await expect(page.locator('#photoPrice')).toHaveValue('');
+  await expect(page.locator('#photoPickLabel')).toHaveText('Tomar foto');
 });
 
 test('sin desborde horizontal en 320/360/390/480 en claro y oscuro', async ({ page }) => {

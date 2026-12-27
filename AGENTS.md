@@ -97,10 +97,12 @@ La pantalla es una columna centrada de 480 px (`.app-shell`), sin fuentes remota
   viejos se migran con `OLD_COLOR_MAP`. **No uses `--danger` para categorías/estado normal**: rojo solo borrar/error.
 - **Repetir compra** (`repeatHistory`): copia los productos de una lista antigua a la fecha de hoy con IDs nuevos
   (`nextId()`), sin tocar el presupuesto de hoy si ya existía, y el toast permite deshacer.
-- **Escáner** (`openScanner` / `handleScannedCode`): usa `BarcodeDetector` + cámara si existen y el contexto es
-  seguro; si no, muestra el formulario manual (`#scanManual`). La primera lectura de un código guarda
-  `{name, price, category}` en `compralist_barcodes`; las siguientes lo añaden directo con `createProduct`.
-  `closeModal()` para cámara y timers.
+- **Añadir con foto** (`openPhotoModal` / `handlePhotoSelected`): usa `<input type="file" accept="image/*" capture="environment">`
+  para abrir la cámara del sistema, que sí funciona en WebView Android sin `BarcodeDetector` ni permisos de
+  `getUserMedia`. La foto solo se previsualiza con `URL.createObjectURL`; **no se guarda** en `localStorage` ni en
+  IndexedDB. `resetPhotoForm()` (llamado desde `closeModal()`) revoca la URL temporal y limpia los campos. El nombre,
+  precio y categoría se escriben a mano y se añaden con `confirmPhotoProduct()`.
+
 - **Tooltips**: Tippy solo en `mouseenter` (`touch:false`, `maxWidth:220`), y `onHidden` desmonta el popper porque
   un popper oculto montado suma `scrollWidth`. `tests/rediseno.spec.js` comprueba que no hay desborde a 320/360/390/480
   en claro y oscuro.
@@ -377,8 +379,8 @@ Keys are prefixed `compralist_`. Per-list keys embed the date: `compralist_<YYYY
 `compralist_` keys, stripping the prefix, and keeping only those matching `LIST_KEY_RE` *and* `isValidDate()`.
 
 - Non-date keys (`compralist_dark`, `compralist_onboarding`, `compralist_tour`, `compralist_suggestions`,
-  `compralist_categories`, `compralist_barcodes`) share the namespace and survive only because that filter skips them.
-  `compralist_barcodes` guarda `{ [codigo]: { name, price, category } }` para que el escáner recuerde la primera lectura.
+  `compralist_categories`) share the namespace and survive only because that filter skips them. `compralist_barcodes`
+  es una clave legada del escáner retirado: la app ya no la lee ni la escribe.
 - **`cleanInvalidData()` must only touch keys matching `LIST_KEY_RE`.** It previously deleted *any* `compralist_*` key
   whose suffix wasn't a date, which wiped the dark-mode preference, the onboarding/tour flags and all custom
   suggestions. Re-check that guard if you touch this function.

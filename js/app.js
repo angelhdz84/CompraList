@@ -638,7 +638,7 @@ let editingCategoryId = null;
 
 /** Rellena los <select> de categoría a partir de state.categories. */
 function renderCategorySelects() {
-  const selects = ['productCategory', 'editCategory', 'newSuggestionCategory', 'editSuggestionCategory', 'scanCategory'];
+  const selects = ['productCategory', 'editCategory', 'newSuggestionCategory', 'editSuggestionCategory', 'photoCategory'];
   selects.forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -2338,8 +2338,8 @@ function openConfig() {
 function closeModal(e) {
   if (!e || e.target.classList.contains('modal') || e.target.classList.contains('close-btn') ||
       (e.target.closest && e.target.closest('.close-btn'))) {
-    const scanModal = document.getElementById('scanModal');
-    if (scanModal && scanModal.classList.contains('active')) stopScanner();
+    const photoModal = document.getElementById('photoModal');
+    if (photoModal && photoModal.classList.contains('active')) resetPhotoForm();
     document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
     closeAppMenu();
     closeRowMenus();
@@ -2684,204 +2684,87 @@ function setupProductInput() {
   }
 }
 
-// ========== ESCÁNER DE CÓDIGO DE BARRAS ==========
-let scannerStream = null;
-let scannerTimer = null;
-let scannerDetector = null;
+// ========== AÑADIR CON FOTO ==========
+let photoObjectUrl = null;
 
-function getBarcodeCache() {
-  const raw = safeParse(localStorage.getItem('compralist_barcodes'), {});
-  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-}
-
-function saveBarcodeCache(cache) {
-  try {
-    localStorage.setItem('compralist_barcodes', JSON.stringify(cache));
-  } catch (err) {
-    console.warn('No se pudo guardar la caché de códigos:', err);
+/** Revoca la URL temporal de la foto y deja el preview listo para otra captura. */
+function clearPhotoPreview() {
+  if (photoObjectUrl) {
+    URL.revokeObjectURL(photoObjectUrl);
+    photoObjectUrl = null;
   }
+  const img = document.getElementById('photoPreview');
+  if (img) img.removeAttribute('src');
+  const wrap = document.getElementById('photoPreviewWrap');
+  if (wrap) wrap.classList.add('hidden');
+  const label = document.getElementById('photoPickLabel');
+  if (label) label.textContent = 'Tomar foto';
+  const hint = document.getElementById('photoHint');
+  if (hint) hint.textContent = 'Haz una foto y escribe abajo el nombre y el precio. La foto no se guarda.';
 }
 
-function setScanStatus(text) {
-  const el = document.getElementById('scanStatus');
-  if (el) el.textContent = text;
-}
-
-function openScanner() {
-  closeAppMenu();
-  const modal = document.getElementById('scanModal');
-  if (!modal) return;
-  const preview = document.getElementById('scanPreviewWrap');
-  if (preview) preview.classList.add('hidden');
-  const manual = document.getElementById('scanManual');
-  if (manual) manual.classList.add('hidden');
-  const fallback = document.getElementById('scanFallbackBtn');
-  if (fallback) {
-    fallback.classList.remove('hidden');
-    fallback.textContent = 'Escribir a mano';
-  }
-  const info = document.getElementById('scanCodeInfo');
-  if (info) info.textContent = '';
-  ['scanCode', 'scanName', 'scanPrice'].forEach(id => {
+/** Deja el modal como recién abierto: sin foto, campos vacíos y categoría por defecto. */
+function resetPhotoForm() {
+  clearPhotoPreview();
+  ['photoName', 'photoPrice'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  const scanCat = document.getElementById('scanCategory');
-  if (scanCat) scanCat.value = 'alimentos';
-
-  modal.classList.add('active');
-
-  const hasDetector = typeof window.BarcodeDetector === 'function';
-  const hasCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  if (hasDetector && hasCamera && window.isSecureContext) {
-    startScannerCamera();
-  } else {
-    setScanStatus('Este dispositivo no puede escanear con cámara. Escribe el código y los datos a mano.');
-    showScanManual();
-  }
+  const input = document.getElementById('photoInput');
+  if (input) input.value = '';
+  const cat = document.getElementById('photoCategory');
+  if (cat) cat.value = 'alimentos';
 }
 
-async function startScannerCamera() {
-  const preview = document.getElementById('scanPreviewWrap');
-  const video = document.getElementById('scanVideo');
-  if (!preview || !video) return;
-  setScanStatus('Apunta al código de barras');
-  preview.classList.remove('hidden');
-  const manual = document.getElementById('scanManual');
-  if (manual) manual.classList.add('hidden');
-
-  try {
-    scannerStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
-      audio: false
-    });
-    video.srcObject = scannerStream;
-    await video.play().catch(() => {});
-
-    let formats;
-    try {
-      if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
-        const supported = await window.BarcodeDetector.getSupportedFormats();
-        const wanted = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'];
-        formats = wanted.filter(f => supported.includes(f));
-        if (!formats.length) formats = undefined;
-      }
-    } catch (err) { formats = undefined; }
-
-    scannerDetector = formats
-      ? new window.BarcodeDetector({ formats })
-      : new window.BarcodeDetector();
-    scanNextFrame();
-  } catch (err) {
-    console.warn('No se pudo abrir la cámara:', err);
-    stopScanner();
-    setScanStatus('No se pudo abrir la cámara. Escribe el código y los datos a mano.');
-    showScanManual();
-  }
+function openPhotoModal() {
+  closeAppMenu();
+  resetPhotoForm();
+  const modal = document.getElementById('photoModal');
+  if (modal) modal.classList.add('active');
 }
 
-async function scanNextFrame() {
-  if (!scannerDetector || !scannerStream) return;
-  const video = document.getElementById('scanVideo');
-  const modal = document.getElementById('scanModal');
-  if (!modal || !modal.classList.contains('active')) {
-    stopScanner();
+/** Muestra la miniatura de la foto; los datos se escriben a mano y nunca se persiste la imagen. */
+function handlePhotoSelected(event) {
+  const file = event.target && event.target.files && event.target.files[0];
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) {
+    showToast('Selecciona una imagen', 'warning');
+    event.target.value = '';
     return;
   }
-  try {
-    if (video && video.readyState >= 2) {
-      const codes = await scannerDetector.detect(video);
-      if (codes && codes.length && codes[0].rawValue) {
-        const code = String(codes[0].rawValue);
-        stopScanner();
-        handleScannedCode(code);
-        return;
-      }
-    }
-  } catch (err) { /* seguir intentando */ }
-  scannerTimer = setTimeout(scanNextFrame, 250);
+  clearPhotoPreview();
+  photoObjectUrl = URL.createObjectURL(file);
+  const img = document.getElementById('photoPreview');
+  if (img) img.src = photoObjectUrl;
+  const wrap = document.getElementById('photoPreviewWrap');
+  if (wrap) wrap.classList.remove('hidden');
+  const label = document.getElementById('photoPickLabel');
+  if (label) label.textContent = 'Cambiar foto';
+  const hint = document.getElementById('photoHint');
+  if (hint) hint.textContent = 'Foto lista. Escribe el nombre y el precio; la foto no se guarda.';
+  const name = document.getElementById('photoName');
+  if (name) name.focus();
 }
 
-function stopScanner() {
-  if (scannerTimer) {
-    clearTimeout(scannerTimer);
-    scannerTimer = null;
-  }
-  if (scannerStream) {
-    scannerStream.getTracks().forEach(tr => {
-      try { tr.stop(); } catch (err) { /* ignorar */ }
-    });
-    scannerStream = null;
-  }
-  const video = document.getElementById('scanVideo');
-  if (video) video.srcObject = null;
-  scannerDetector = null;
-  const preview = document.getElementById('scanPreviewWrap');
-  if (preview) preview.classList.add('hidden');
-}
-
-function showScanManual() {
-  const manual = document.getElementById('scanManual');
-  if (manual) manual.classList.remove('hidden');
-  const fallback = document.getElementById('scanFallbackBtn');
-  if (fallback) fallback.classList.add('hidden');
-  const code = document.getElementById('scanCode');
-  const name = document.getElementById('scanName');
-  if (code && !code.value) code.focus();
-  else if (name) name.focus();
-}
-
-function handleScannedCode(code) {
-  const cache = getBarcodeCache();
-  const hit = cache[code];
-  if (hit && hit.name) {
-    createProduct(hit.name, parseMoney(hit.price), normalizeCategory(hit.category));
-    closeModal();
-    showToast('Producto añadido: ' + escapeHtml(hit.name), 'success');
-    checkBudgetAlerts();
-    return;
-  }
-  const codeInput = document.getElementById('scanCode');
-  if (codeInput) codeInput.value = code;
-  const info = document.getElementById('scanCodeInfo');
-  if (info) info.textContent = `Código detectado: ${code}. Escríbelo por primera vez y lo recordaremos.`;
-  setScanStatus('Código no guardado todavía. Completa nombre y precio.');
-  const manual = document.getElementById('scanManual');
-  if (manual) manual.classList.remove('hidden');
-  const fallback = document.getElementById('scanFallbackBtn');
-  if (fallback) fallback.classList.add('hidden');
-  const nameInput = document.getElementById('scanName');
-  if (nameInput) nameInput.focus();
-}
-
-function scanManualFallback() {
-  stopScanner();
-  setScanStatus('Introduce los datos del producto.');
-  showScanManual();
-}
-
-function confirmScanManual() {
-  const code = document.getElementById('scanCode').value.trim();
-  const name = document.getElementById('scanName').value.trim().slice(0, 120);
-  const rawPrice = document.getElementById('scanPrice').value;
+function confirmPhotoProduct() {
+  const nameEl = document.getElementById('photoName');
+  const priceEl = document.getElementById('photoPrice');
+  const catEl = document.getElementById('photoCategory');
+  const name = nameEl.value.trim().slice(0, 120);
+  const rawPrice = priceEl.value;
   const price = parseMoney(rawPrice);
-  const category = normalizeCategory(document.getElementById('scanCategory').value);
+  const category = normalizeCategory(catEl.value);
   if (!name) {
     showToast('Escribe el nombre del producto', 'warning');
-    document.getElementById('scanName').focus();
+    nameEl.focus();
     return;
-  }
-  if (code) {
-    const cache = getBarcodeCache();
-    cache[code] = { name, price, category };
-    saveBarcodeCache(cache);
   }
   createProduct(name, price, category);
   closeModal();
   if (String(rawPrice).trim() !== '' && price === 0) {
     showToast('Precio no válido, se guardó como 0', 'warning');
   } else {
-    showToast('Producto añadido', 'success');
+    showToast('Producto agregado', 'success');
   }
   checkBudgetAlerts();
 }

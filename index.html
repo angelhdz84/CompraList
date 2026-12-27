@@ -48,6 +48,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></symbol>
@@ -388,9 +389,9 @@
                  data-tippy-content="Escribe el nombre del producto y pulsa Enter">
           <div class="autocomplete-list hidden" id="autocompleteList" role="listbox" aria-label="Sugerencias de productos"></div>
         </div>
-        <button type="button" class="icon-btn scan-btn" id="scanBtn" onclick="openScanner()"
-                title="Escanear código de barras" aria-label="Escanear código de barras">
-          <svg class="icon" aria-hidden="true"><use href="#i-codigo-barras"/></svg>
+        <button type="button" class="icon-btn photo-btn" id="photoBtn" onclick="openPhotoModal()"
+                title="Añadir con foto" aria-label="Añadir producto con foto">
+          <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
         </button>
         <button type="button" class="btn btn-primary quick-add-btn" onclick="addProduct()"
                 title="Agregar producto" aria-label="Agregar producto"
@@ -470,7 +471,7 @@
         <div class="onboarding-slide hidden" data-slide="1">
           <svg class="icon icon-xl" aria-hidden="true"><use href="#i-plus-circle"/></svg>
           <h2>Añade productos fácilmente</h2>
-          <p>Escribe el nombre, elige una sugerencia o escanea un código de barras.</p>
+          <p>Escribe el nombre, elige una sugerencia o añade una foto del producto.</p>
         </div>
         <div class="onboarding-slide hidden" data-slide="2">
           <svg class="icon icon-xl" aria-hidden="true"><use href="#i-gauge"/></svg>
@@ -763,47 +764,43 @@
     </div>
   </div>
 
-  <!-- Modal Escáner -->
-  <div class="modal" id="scanModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Escanear código de barras" data-modal="scanModal">
+  <!-- Modal Añadir con foto -->
+  <div class="modal" id="photoModal" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-label="Añadir producto con foto" data-modal="photoModal">
     <div class="modal-content" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-codigo-barras"/></svg> Escanear código</div>
+        <div class="modal-title"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> Añadir con foto</div>
         <button class="close-btn" type="button" onclick="closeModal()" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      <div class="scan-body">
-        <div id="scanPreviewWrap" class="scan-preview hidden">
-          <video id="scanVideo" playsinline muted></video>
-          <div class="scan-frame" aria-hidden="true"></div>
+      <div class="u-stack">
+        <input type="file" id="photoInput" class="photo-input" accept="image/*" capture="environment" onchange="handlePhotoSelected(event)">
+        <label class="btn btn-secondary w-full photo-pick" for="photoInput">
+          <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+          <span id="photoPickLabel">Tomar foto</span>
+        </label>
+        <div id="photoPreviewWrap" class="photo-preview hidden">
+          <img id="photoPreview" alt="Foto del producto seleccionada">
         </div>
-        <p class="cleanup-info scan-status" id="scanStatus"></p>
-        <div id="scanManual" class="u-stack hidden">
-          <div class="scan-code-info" id="scanCodeInfo"></div>
-          <div>
-            <label class="u-block-label" for="scanCode">Código de barras</label>
-            <input type="text" id="scanCode" inputmode="numeric" autocomplete="off" placeholder="Sin código">
-          </div>
-          <div>
-            <label class="u-block-label" for="scanName">Nombre del producto</label>
-            <input type="text" id="scanName" autocomplete="off" placeholder="Ej. Leche entera">
-          </div>
-          <div class="u-row-md">
-            <div class="u-flex-1">
-              <label class="u-block-label" for="scanPrice">Precio</label>
-              <input type="text" id="scanPrice" inputmode="decimal" autocomplete="off" placeholder="0.00">
-            </div>
-            <div class="u-flex-1">
-              <label class="u-block-label" for="scanCategory">Categoría</label>
-              <select id="scanCategory">
-                <option value="alimentos">Alimentos</option>
-                <option value="bebidas">Bebidas</option>
-                <option value="limpieza">Limpieza</option>
-                <option value="otros">Otros</option>
-              </select>
-            </div>
-          </div>
-          <button class="btn btn-primary w-full" type="button" onclick="confirmScanManual()">Añadir a la lista</button>
+        <p class="cleanup-info" id="photoHint">Haz una foto y escribe abajo el nombre y el precio. La foto no se guarda.</p>
+        <div>
+          <label class="u-block-label" for="photoName">Nombre del producto</label>
+          <input type="text" id="photoName" autocomplete="off" placeholder="Ej. Leche entera">
         </div>
-        <button class="btn btn-secondary w-full" type="button" id="scanFallbackBtn" onclick="scanManualFallback()">Escribir a mano</button>
+        <div class="u-row-md">
+          <div class="u-flex-1">
+            <label class="u-block-label" for="photoPrice">Precio</label>
+            <input type="text" id="photoPrice" inputmode="decimal" autocomplete="off" placeholder="0.00">
+          </div>
+          <div class="u-flex-1">
+            <label class="u-block-label" for="photoCategory">Categoría</label>
+            <select id="photoCategory">
+              <option value="alimentos">Alimentos</option>
+              <option value="bebidas">Bebidas</option>
+              <option value="limpieza">Limpieza</option>
+              <option value="otros">Otros</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary w-full" type="button" onclick="confirmPhotoProduct()">Añadir a la lista</button>
       </div>
     </div>
   </div>
